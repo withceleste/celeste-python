@@ -225,22 +225,6 @@ MODELS: list[Model] = [
         },
     ),
     Model(
-        id="claude-sonnet-4-5",
-        provider=Provider.ANTHROPIC,
-        display_name="Claude Sonnet 4.5",
-        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
-        streaming=True,
-        parameter_constraints={
-            Parameter.MAX_TOKENS: Range(min=0, max=64000),
-            TextParameter.THINKING_BUDGET: Range(min=1024, max=64000),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            TextParameter.TOOLS: ToolSupport(tools=[WebSearch]),
-            TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
-            TextParameter.IMAGE: ImagesConstraint(),
-            TextParameter.DOCUMENT: DocumentsConstraint(),
-        },
-    ),
-    Model(
         id="claude-haiku-4-5",
         provider=Provider.ANTHROPIC,
         display_name="Claude Haiku 4.5",
