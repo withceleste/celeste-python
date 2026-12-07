@@ -57,7 +57,7 @@ MODELS: list[Model] = [
         parameter_constraints={
             ImageParameter.QUALITY: Choice(options=["768sq", "1k", "1.5k", "2k", "4k"]),
             ImageParameter.SEED: Range(min=0, max=4294967295),
-            ImageParameter.SAFETY_TOLERANCE: Range(min=0, max=7),
+            ImageParameter.SAFETY_TOLERANCE: Range(min=0, max=6),
             ImageParameter.OUTPUT_FORMAT: Choice(options=["jpeg", "png"]),
             ImageParameter.STEPS: Range(min=1, max=16),
         },
@@ -265,7 +265,7 @@ MODELS: list[Model] = [
             ImageParameter.PROMPT_UPSAMPLING: Bool(),
             ImageParameter.REFERENCE_IMAGES: ImagesConstraint(max_count=8),
             ImageParameter.SEED: Int(),
-            ImageParameter.SAFETY_TOLERANCE: Range(min=0, max=7),
+            ImageParameter.SAFETY_TOLERANCE: Range(min=0, max=6),
             ImageParameter.OUTPUT_FORMAT: Choice(options=["jpeg", "png", "webp"]),
             ImageParameter.STEPS: Range(min=1, max=50),
             ImageParameter.GUIDANCE: Range(min=1.5, max=10.0),
