@@ -150,6 +150,38 @@ MODELS: list[Model] = [
             ImageParameter.GROUNDING: Bool(),
         },
     ),
+    Model(
+        id="gemini-nano-banana-3",
+        provider=Provider.GOOGLE,
+        display_name="Nano Banana 3",
+        operations={Modality.IMAGES: {Operation.GENERATE, Operation.EDIT}},
+        parameter_constraints={
+            ImageParameter.ASPECT_RATIO: Choice(
+                options=[
+                    "1:1",
+                    "1:4",
+                    "1:8",
+                    "2:3",
+                    "3:2",
+                    "3:4",
+                    "4:1",
+                    "4:3",
+                    "4:5",
+                    "5:4",
+                    "8:1",
+                    "9:16",
+                    "16:9",
+                    "21:9",
+                ]
+            ),
+            ImageParameter.QUALITY: Choice(options=["1K", "2K", "4K", "8K"]),
+            ImageParameter.REFERENCE_IMAGES: ImagesConstraint(max_count=14),
+            ImageParameter.THINKING_LEVEL: Choice(
+                options=["minimal", "medium", "high"]
+            ),
+            ImageParameter.GROUNDING: Bool(),
+        },
+    ),
 ]
 
 __all__ = ["MODELS"]
