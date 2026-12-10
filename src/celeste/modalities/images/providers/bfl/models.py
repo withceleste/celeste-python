@@ -16,6 +16,35 @@ from ...parameters import ImageParameter
 
 MODELS: list[Model] = [
     Model(
+        id="flux-3.1-image",
+        provider=Provider.BFL,
+        display_name="FLUX 3.1 Image",
+        operations={Modality.IMAGES: {Operation.GENERATE}},
+        parameter_constraints={
+            ImageParameter.QUALITY: Choice(
+                options=[
+                    "1MP",
+                    "2MP",
+                    "4MP",
+                    "8MP",
+                    "12MP",
+                    "16MP",
+                    "1k",
+                    "2k",
+                    "4k",
+                    "hd",
+                    "fhd",
+                    "qhd",
+                    "uhd",
+                    "match_first_image",
+                    "auto",
+                ]
+            ),
+            ImageParameter.SAFETY_TOLERANCE: Range(min=0, max=7),
+            ImageParameter.OUTPUT_FORMAT: Choice(options=["jpeg", "png"]),
+        },
+    ),
+    Model(
         id="flux-3-image",
         provider=Provider.BFL,
         display_name="FLUX 3 Image",
