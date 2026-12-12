@@ -26,21 +26,9 @@ from .parameters import OPENAI_PARAMETER_MAPPERS
 class OpenAITextStream(_OpenAIResponsesStream, _OpenResponsesTextStream):
     """OpenAI streaming for text modality."""
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self._items: dict[int, dict[str, Any]] = {}
-
     def _parse_chunk(self, event_data: dict[str, Any]) -> TextChunk | None:
-        """Parse one SSE event; a terminal response without output takes the items streamed before it."""
-        if event_data.get("type") == "response.output_item.done":
-            self._items[event_data["output_index"]] = event_data["item"]
-        chunk = super()._parse_chunk(event_data)
-        if self._response_data is not None and not self._response_data.get("output"):
-            self._response_data = {
-                **self._response_data,
-                "output": [self._items[index] for index in sorted(self._items)],
-            }
-        return chunk
+        """Normalize the event before the parser retains the terminal response."""
+        return super()._parse_chunk(self._normalize_event(event_data))
 
     def _aggregate_signature(
         self, chunks: list[TextChunk], raw_events: list[dict[str, Any]]

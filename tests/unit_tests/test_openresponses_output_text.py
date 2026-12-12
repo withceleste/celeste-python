@@ -7,6 +7,7 @@ from celeste.modalities.text.protocols.openresponses.client import (
     OpenResponsesTextClient,
     OpenResponsesTextStream,
 )
+from celeste.modalities.text.providers.openai.client import OpenAITextStream
 
 COMMENTARY = "I'll search. "
 ANSWER = "Python 3.12 shipped on October 2, 2023."
@@ -17,7 +18,7 @@ CITATION = {
     "start_index": 0,
     "end_index": 11,
 }
-OUTPUT = [
+OUTPUT: list[dict[str, Any]] = [
     {
         "type": "message",
         "phase": "commentary",
@@ -51,3 +52,30 @@ async def test_unary_and_stream_join_every_message_with_shifted_citations() -> N
     assert grounding is not None
     citation = grounding.citations[0]
     assert content[citation.start : citation.end] == "Python 3.12"
+
+
+async def _events_with_empty_output() -> AsyncIterator[dict[str, Any]]:
+    for index, item in enumerate(OUTPUT):
+        for part in item.get("content", []):
+            yield {"type": "response.output_text.delta", "delta": part["text"]}
+        yield {"type": "response.output_item.done", "output_index": index, "item": item}
+    yield {
+        "type": "response.completed",
+        "response": {"status": "completed", "output": []},
+    }
+
+
+async def test_openai_stream_recovers_web_search_and_citations_from_items() -> None:
+    stream = OpenAITextStream(_events_with_empty_output())
+    async for _ in stream:
+        pass
+
+    output = stream.output
+    assert output.metadata["raw_response"] == RESPONSE
+    assert output.signature == OUTPUT
+    assert output.grounding is not None
+    citation = output.grounding.citations[0]
+    source = output.grounding.sources[citation.source_indices[0]]
+    assert source.url == CITATION["url"]
+    assert isinstance(output.content, str)
+    assert output.content[citation.start : citation.end] == "Python 3.12"
