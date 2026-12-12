@@ -1,5 +1,6 @@
 """Images providers."""
 
+from celeste.client import ClientSelector
 from celeste.core import Provider
 
 from ..client import ImagesClient
@@ -11,7 +12,7 @@ from .openai import OpenAIImagesClient
 from .topazlabs import TopazLabsImagesClient
 from .xai import XAIImagesClient
 
-PROVIDERS: dict[Provider, type[ImagesClient]] = {
+PROVIDERS: dict[Provider, ClientSelector[ImagesClient]] = {
     Provider.BFL: BFLImagesClient,
     Provider.BYTEPLUS: BytePlusImagesClient,
     Provider.GOOGLE: GoogleImagesClient,

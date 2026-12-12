@@ -13,12 +13,12 @@ from celeste.providers.elevenlabs.text_to_speech.streaming import (
 )
 from celeste.types import AudioContent
 
-from ...client import AudioClient
 from ...io import (
     AudioChunk,
     AudioInput,
 )
 from ...streaming import AudioStream
+from .client import ElevenLabsAudioClient
 from .parameters import ELEVENLABS_TEXT_TO_SPEECH_PARAMETER_MAPPERS
 
 
@@ -35,7 +35,9 @@ class ElevenLabsTextToSpeechAudioStream(_ElevenLabsTextToSpeechStream, AudioStre
         return AudioArtifact(data=audio_bytes, mime_type=mime_type)
 
 
-class ElevenLabsTextToSpeechAudioClient(ElevenLabsTextToSpeechMixin, AudioClient):
+class ElevenLabsTextToSpeechAudioClient(
+    ElevenLabsTextToSpeechMixin, ElevenLabsAudioClient
+):
     """ElevenLabs audio client (TTS)."""
 
     _speak_endpoint = config.ElevenLabsTextToSpeechEndpoint.CREATE_SPEECH

@@ -1,5 +1,6 @@
 """Text providers."""
 
+from celeste.client import ClientSelector
 from celeste.core import Provider
 
 from ..client import TextClient
@@ -17,7 +18,7 @@ from .openai import OpenAITextClient
 from .openrouter import OpenRouterTextClient
 from .xai import XAITextClient
 
-PROVIDERS: dict[Provider, type[TextClient]] = {
+PROVIDERS: dict[Provider, ClientSelector[TextClient]] = {
     Provider.ANTHROPIC: AnthropicTextClient,
     Provider.COHERE: CohereTextClient,
     Provider.DEEPSEEK: DeepSeekTextClient,

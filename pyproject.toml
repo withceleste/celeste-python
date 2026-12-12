@@ -178,9 +178,24 @@ module = [
     "celeste.modalities.decision.providers.*",
     "celeste.providers.*.client",
     "celeste.providers.*.*",
-    "celeste.namespaces.domains",
 ]
 disable_error_code = ["override", "return-value", "arg-type", "assignment", "no-any-return", "attr-defined"]
+
+[[tool.mypy.overrides]]
+module = "celeste.namespaces.domains"
+# ImageContent includes list[ImageArtifact], which is invariant in DecisionValue.
+disable_error_code = ["arg-type"]
+
+# Enforce provider-specific return types on _select_client and check the public API.
+[[tool.mypy.overrides]]
+module = [
+    "celeste.modalities.audio.providers.elevenlabs.client",
+    "celeste.modalities.images.providers.google.client",
+    "celeste.modalities.text.providers.google.client",
+    "celeste.modalities.videos.providers.google.client",
+    "tests.typing.*",
+]
+enable_error_code = ["override", "return-value", "arg-type", "call-arg", "assignment", "no-any-return", "attr-defined", "unused-ignore"]
 
 [tool.bandit]
 exclude_dirs = [".venv", "__pycache__"]

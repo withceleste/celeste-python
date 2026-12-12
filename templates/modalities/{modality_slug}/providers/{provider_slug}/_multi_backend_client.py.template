@@ -1,0 +1,36 @@
+"""{Provider} {modality} client.
+
+Use this as client.py when a provider serves multiple wire APIs. Each
+concrete client inherits its wire mixin and {Provider}{Modality}Client.
+For routing by model ID, see modalities/audio/providers/elevenlabs/client.py.
+"""
+
+from typing import ClassVar
+
+from celeste.auth import Authentication
+from celeste.models import Model
+from celeste.providers.{provider_slug}.{api1_slug}.config import BASE_URL
+from celeste.providers.{provider_slug}.auth import {Api2Auth}
+
+from ...client import {Modality}Client
+
+
+class {Provider}{Modality}Client({Modality}Client):
+    """Base client for {Provider} {modality} backends."""
+
+    _default_base_url: ClassVar[str] = BASE_URL
+
+    @classmethod
+    def _select_client(
+        cls, model: Model, auth: Authentication
+    ) -> type["{Provider}{Modality}Client"]:
+        """Use {Api2} for {Api2Auth} and {Api1} for API keys."""
+        from .{api1_slug} import {Provider}{Api1}{Modality}Client
+        from .{api2_slug} import {Provider}{Api2}{Modality}Client
+
+        if isinstance(auth, {Api2Auth}):
+            return {Provider}{Api2}{Modality}Client
+        return {Provider}{Api1}{Modality}Client
+
+
+__all__ = ["{Provider}{Modality}Client"]

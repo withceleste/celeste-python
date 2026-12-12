@@ -21,13 +21,8 @@ class ElevenLabsTextToSpeechClient(APIMixin):
     - _make_stream_request() - HTTP streaming with binary chunks
     - _map_output_format_to_mime_type() - Map format string to AudioMimeType
 
-    The TTS endpoint returns binary audio data, not JSON.
-    Modality clients must handle the binary response in their generate() override.
-
-    Usage:
-        class ElevenLabsAudioClient(ElevenLabsTextToSpeechMixin, AudioClient):
-            async def generate(self, *args, **parameters):
-                # Handle binary response...
+    _make_request() stores the binary response in audio_bytes.
+    ElevenLabsTextToSpeechAudioClient._parse_content() wraps it in an AudioArtifact.
     """
 
     _default_base_url: ClassVar[str] = config.BASE_URL

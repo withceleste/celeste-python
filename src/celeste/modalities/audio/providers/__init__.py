@@ -1,5 +1,6 @@
 """Audio providers."""
 
+from celeste.client import ClientSelector
 from celeste.core import Provider
 
 from ..client import AudioClient
@@ -10,7 +11,7 @@ from .groq import GroqAudioClient
 from .mistral import MistralAudioClient
 from .openai import OpenAIAudioClient
 
-PROVIDERS: dict[Provider, type[AudioClient]] = {
+PROVIDERS: dict[Provider, ClientSelector[AudioClient]] = {
     Provider.ELEVENLABS: ElevenLabsAudioClient,
     Provider.GOOGLE: GoogleAudioClient,
     Provider.GRADIUM: GradiumAudioClient,

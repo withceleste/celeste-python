@@ -9,8 +9,8 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from celeste import Modality, Provider, create_client
-from celeste.auth import AuthHeader
+import celeste
+from celeste import Provider
 from celeste.exceptions import StreamEventError, StreamNotExhaustedError
 from celeste.modalities.text.io import TextOutput
 
@@ -185,15 +185,10 @@ async def test_terminal_event_closes_http_body_before_eof() -> None:
         async def aclose(self) -> None:
             self.closed = True
 
-    client = create_client(
-        modality=Modality.TEXT,
-        provider=Provider.GOOGLE,
-        model="gemini-2.5-flash",
-        auth=AuthHeader(secret="test", header="x-goog-api-key", prefix=""),  # nosec B106
-    )
-
     async def consume() -> TextOutput:
-        stream = client.stream.generate("hello")
+        stream = celeste.text.stream.generate(
+            "hello", provider=Provider.GOOGLE, model="gemini-2.5-flash", api_key="test"
+        )
         _ = [chunk async for chunk in stream]
         return stream.output
 

@@ -21,19 +21,20 @@ Celeste: unified multi-modal AI SDK for Python (3.12+, uv). One client API acros
    - Dirs are named after the API: `anthropic/messages`, `cohere/chat`, `elevenlabs/text_to_speech`.
    - Parameter mapper classes here carry no `.name`.
 2. `src/celeste/modalities/<modality>/providers/<vendor>/` — composition layer.
-   - `client.py` composes wire mixin + modality client; `parameters.py` binds unified `.name`s; `models.py` is the model catalog.
+   - `client.py` defines the registered provider client for that modality. `parameters.py` binds unified `.name`s and `models.py` is the model catalog.
 3. `src/celeste/protocols/` + `src/celeste/modalities/text/protocols/` — shared protocol base clients: a protocol is a wire format served by many vendors (currently `chatcompletions`, `openresponses`).
    - RULE: editing a protocol changes every inheriting vendor (DeepSeek, Moonshot, Groq, Mistral, HuggingFace, ...).
    - Vendor-specific behavior goes in that vendor's override (`client.py` / `parameters.py`), never in the shared base.
 
-Multi-backend providers (one provider, several wire APIs — e.g. Google):
+### Client selection
 
-- The `PROVIDERS` registry always maps a `Provider` to one `{Provider}{Modality}Client` class. It never branches and never holds functions.
-- `client.py` is then a dispatcher: `{Provider}{Modality}Client({Modality}Client)` selects the backend once in `model_post_init` (by auth and/or model id) via `object.__setattr__(self, "_strategy", ...)`, copies the endpoint ClassVars it routes on, concatenates all backend mapper lists in `parameter_mappers()`, and forwards every hook a backend customizes to `self._strategy` — a missing delegate silently runs the base implementation. Enforced by `tests/unit_tests/test_dispatcher_delegation.py`, which auto-discovers dispatchers from the registry and fails CI naming the hook, dispatcher, and backend; `ModalityClient`'s docstring (`src/celeste/client.py`) describes the hook surface.
-- Each backend is the old single-backend client body in an api-named file (`interactions.py`, `vertex.py`), classes renamed `{Provider}{Api}{Modality}Client`; every mapper set in `parameters.py` takes the backend token too (`VertexTemperatureMapper`, `GOOGLE_VERTEX_PARAMETER_MAPPERS`) — a bare set never coexists with a tokened one.
-- Where variation lives, in escalation order: endpoint ClassVar (`_generate_endpoint`, `_edit_endpoint`) for same-wire operations → `_build_url` auth branch for the same wire format on another host (Vertex) → `_strategy` dispatcher only for genuinely different wire formats.
+- Each `PROVIDERS` registry maps a provider to one `{Provider}{Modality}Client` class. Its type is `dict[Provider, ClientSelector[{Modality}Client]]`. The `ClientSelector` protocol describes the class attributes used by `create_client()` and `get_base_url()`.
+- After resolving authentication, `create_client()` calls `_select_client(model, auth)` and constructs the returned class once. A single-backend client inherits the default implementation, which returns `cls`.
+- For multiple wire APIs, the registered class is the common base of the concrete clients. It defines the API-key default URL and overrides `_select_client`. Import the subclasses inside this method to avoid a circular import.
+- A concrete backend lives in its API file (`interactions.py`, `vertex.py`) and inherits the wire mixin first, then the registered class. Give each mapper set in `parameters.py` its backend token (`VertexTemperatureMapper`, `GOOGLE_VERTEX_PARAMETER_MAPPERS`).
+- Use endpoint class variables for operations on the same wire API. Branch in `_build_url` for the same wire format on another host. Override `_select_client` for different wire formats.
 
-Naming: wire mixin `{Provider}{Api}Client` (`GoogleInteractionsClient`); registered composite `{Provider}{Modality}Client` (`GoogleTextClient`); per-backend composite `{Provider}{Api}{Modality}Client` (`GoogleInteractionsTextClient`). The prefix is always the `Provider` enum name, never a brand or model family (`Google`, not `Gemini`). Composition files always alias the wire imports — `{Provider}{Api}Client as {Provider}{Api}Mixin`, `{Provider}{Api}Stream as _{Provider}{Api}Stream` — and never alias `config`.
+Use `{Provider}{Api}Client` for the wire mixin (`GoogleInteractionsClient`), `{Provider}{Modality}Client` for the registered class (`GoogleTextClient`) and `{Provider}{Api}{Modality}Client` for each concrete backend (`GoogleInteractionsTextClient`). Use the `Provider` enum name as the prefix. In composition files, import `{Provider}{Api}Client as {Provider}{Api}Mixin` and `{Provider}{Api}Stream as _{Provider}{Api}Stream`. Keep the name `config` unchanged.
 
 Template-first: copy new provider/modality files from `templates/`; providers using an existing protocol may instead copy/adapt an existing compatible provider (route 2 in `templates/README.md`). Never write provider/modality files from scratch. `templates/protocols/` is for a new wire format. Routing map: `templates/README.md`. Registration checklist: CONTRIBUTING.md "Adding a provider" / "Adding a second API to an existing provider".
 
@@ -72,7 +73,7 @@ Template-first: copy new provider/modality files from `templates/`; providers us
 ## Testing
 
 - `make ci` is the gate. House style: wire-contract tests are data-driven over mapper lists (`_map` / `_at` in `tests/unit_tests/test_parameter_wire_contracts.py`); request-payload tests call `client._init_request(...)` directly; stream parse tests instantiate via `object.__new__(...)`; never mock httpx in provider/parameter tests (only `tests/unit_tests/test_http.py` touches the transport).
-- Every new wire mapper list joins the `test_parameter_wire_contracts.py` matrix; a multi-backend dispatcher gets dispatch-selection asserts on `client._strategy`.
+- Every new wire mapper list joins the `test_parameter_wire_contracts.py` matrix. For each route, check the concrete class returned by `create_client()` and its membership in the registered provider class.
 - A test must earn its place: focused, guarding real behavior, parametrized over cases instead of duplicated. No test ceremony, no coverage bloat. If a test is not clearly required, no test is better than a weak one.
 
 ## Transport quirks

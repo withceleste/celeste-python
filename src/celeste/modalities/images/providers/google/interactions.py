@@ -13,12 +13,12 @@ from celeste.providers.google.interactions.client import (
 from celeste.providers.google.utils import build_content_part
 from celeste.types import ImageContent
 
-from ...client import ImagesClient
 from ...io import ImageInput
+from .client import GoogleImagesClient
 from .parameters import GOOGLE_INTERACTIONS_PARAMETER_MAPPERS
 
 
-class GoogleInteractionsImagesClient(GoogleInteractionsMixin, ImagesClient):
+class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient):
     """Google images client (Interactions API)."""
 
     _edit_endpoint = config.GoogleInteractionsEndpoint.CREATE_INTERACTION

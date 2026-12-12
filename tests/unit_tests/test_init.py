@@ -1,6 +1,6 @@
 """Tests for public exports and client/model resolution."""
 
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -16,6 +16,13 @@ from celeste import (
 )
 from celeste.auth import NoAuth
 from celeste.exceptions import ClientNotFoundError, ModelNotFoundError
+from celeste.modalities.text.providers.google import GoogleTextClient
+from celeste.modalities.text.providers.google.interactions import (
+    GoogleInteractionsTextClient,
+)
+from celeste.modalities.text.providers.google.vertex import GoogleVertexTextClient
+from celeste.modalities.text.providers.openai import OpenAITextClient
+from celeste.providers.google.auth import GoogleADC
 
 
 @pytest.fixture
@@ -115,32 +122,63 @@ def test_resolve_model_rejects_insufficient_context(
 
 def test_create_client_resolves_provider_client(text_model: Model) -> None:
     auth = NoAuth()
-    client_class = Mock(return_value=Mock())
-    with (
-        patch("celeste.get_model", return_value=text_model),
-        patch.dict(
-            celeste._CLIENT_MAP,
-            {(Modality.TEXT, Provider.OPENAI): client_class},
-            clear=True,
-        ),
-    ):
-        client = create_client(
-            modality=Modality.TEXT,
-            operation=Operation.GENERATE,
-            provider=Provider.OPENAI,
-            model=text_model.id,
-            auth=auth,
-        )
-
-    assert client is client_class.return_value
-    client_class.assert_called_once_with(
-        modality=Modality.TEXT,
-        model=text_model,
-        provider=Provider.OPENAI,
-        protocol=None,
-        auth=auth,
-        base_url=None,
+    client = create_client(
+        Modality.TEXT, Operation.GENERATE, model=text_model, auth=auth
     )
+
+    assert type(client) is OpenAITextClient
+    assert client.modality is Modality.TEXT
+    assert client.model is text_model
+    assert client.provider is Provider.OPENAI
+    assert client.auth is auth
+    assert client.protocol is None
+    assert client.base_url is None
+
+
+@pytest.mark.parametrize(
+    ("api_key", "auth", "backend"),
+    [
+        ("test", None, GoogleInteractionsTextClient),
+        (None, GoogleADC(project_id="test"), GoogleVertexTextClient),
+    ],
+    ids=["api-key", "adc"],
+)
+def test_google_text_selects_backend_by_auth(
+    api_key: str | None, auth: GoogleADC | None, backend: type[GoogleTextClient]
+) -> None:
+    client = create_client(
+        Modality.TEXT,
+        provider=Provider.GOOGLE,
+        model="gemini-2.5-flash",
+        api_key=api_key,
+        auth=auth,
+        base_url="https://proxy.example.com",
+    )
+    assert isinstance(client, GoogleTextClient)
+    assert type(client) is backend
+    assert client.base_url == "https://proxy.example.com"
+
+
+def test_selected_client_validates_and_copies_with_a_new_base_url() -> None:
+    client = create_client(
+        Modality.TEXT,
+        provider=Provider.GOOGLE,
+        model="gemini-2.5-flash",
+        api_key="test",
+    )
+    validated = type(client).model_validate(
+        {"model": client.model, "provider": client.provider, "auth": client.auth},
+        strict=True,
+    )
+    assert validated == client
+
+    proxy = client.model_copy(update={"base_url": "https://proxy.example.com"})
+    assert (
+        proxy._build_url("/v1beta/interactions")
+        == "https://proxy.example.com/v1beta/interactions"
+    )
+    assert client.base_url is None
+    assert {"auth", "base_url"}.isdisjoint(proxy.model_dump())
 
 
 def test_create_client_reports_missing_route(text_model: Model) -> None:
@@ -160,9 +198,10 @@ def test_create_client_reports_missing_route(text_model: Model) -> None:
     [
         (Provider.ANTHROPIC, Modality.TEXT, "https://api.anthropic.com"),
         (Provider.GOOGLE, Modality.TEXT, "https://generativelanguage.googleapis.com"),
+        (Provider.ELEVENLABS, Modality.AUDIO, "https://api.elevenlabs.io"),
         (Provider.OPENAI, Modality.LIVE, "wss://api.openai.com"),
     ],
-    ids=["wire mixin", "dispatcher", "live"],
+    ids=["wire mixin", "auth selector", "model selector", "live"],
 )
 def test_get_base_url_returns_the_provider_default(
     provider: Provider, modality: Modality, base_url: str

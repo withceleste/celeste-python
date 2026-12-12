@@ -10,12 +10,14 @@ from celeste.providers.elevenlabs.speech_to_text.client import (
 )
 from celeste.types import AudioContent
 
-from ...client import AudioClient
 from ...io import AudioFinishReason, AudioInput
+from .client import ElevenLabsAudioClient
 from .parameters import ELEVENLABS_SPEECH_TO_TEXT_PARAMETER_MAPPERS
 
 
-class ElevenLabsSpeechToTextAudioClient(ElevenLabsSpeechToTextMixin, AudioClient):
+class ElevenLabsSpeechToTextAudioClient(
+    ElevenLabsSpeechToTextMixin, ElevenLabsAudioClient
+):
     """ElevenLabs audio client (speech-to-text)."""
 
     _transcribe_endpoint = config.ElevenLabsSpeechToTextEndpoint.CREATE_TRANSCRIPTION

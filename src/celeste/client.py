@@ -1,11 +1,12 @@
 """Base client for modality-specific AI operations."""
 
+import typing
 import warnings
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator
 from functools import partial
 from json import JSONDecodeError
-from typing import Any, ClassVar, Unpack
+from typing import Any, ClassVar, Self, Unpack
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
@@ -187,14 +188,6 @@ class ModalityClient[
     - streaming: parameter_mappers, _validate_artifacts, _init_request,
       _build_request, _make_stream_request, _handle_error_response,
       _transform_output, and _stream_class via the modality stream namespaces
-
-    A multi-backend dispatcher ({Provider}{Modality}Client holding a _strategy)
-    must define every hook a backend customizes, forwarding to self._strategy —
-    otherwise this base implementation runs silently. _transform_output and
-    _build_metadata read per-class state (parameter_mappers(), _content_fields),
-    so a dispatcher forwards them whenever that state differs from its own — for
-    merged mapper lists, always. Enforced per dispatcher, hook, and backend by
-    tests/unit_tests/test_dispatcher_delegation.py.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -208,6 +201,11 @@ class ModalityClient[
     protocol: Protocol | None = None
     auth: Authentication = Field(exclude=True)
     base_url: str | None = Field(None, exclude=True)
+
+    @classmethod
+    def _select_client(cls, model: Model, auth: Authentication) -> type[Self]:
+        """Return the client class to construct for the resolved model and auth."""
+        return cls
 
     @property
     def http_client(self) -> HTTPClient:
@@ -546,7 +544,17 @@ class ModalityClient[
         return request
 
 
+class ClientSelector[Client: ModalityClient](typing.Protocol):
+    """Class-level interface shared by registered provider and protocol clients."""
+
+    @property
+    def _default_base_url(self) -> str: ...
+
+    def _select_client(self, model: Model, auth: Authentication) -> type[Client]: ...
+
+
 __all__ = [
     "APIMixin",
+    "ClientSelector",
     "ModalityClient",
 ]

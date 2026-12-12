@@ -68,7 +68,7 @@ For a provider with its own wire API, start by copying from the templates. Repla
 7. Create parameter mappers in `parameters.py` (inherit from provider API mappers, set modality-specific `name`).
 8. Create the modality client + stream class in `client.py`.
 9. Register models in `src/celeste/modalities/<modality>/models.py`.
-10. Register the client in the `PROVIDERS` dict in `src/celeste/modalities/<modality>/providers/__init__.py`.
+10. Register `{Provider}{Modality}Client` in `src/celeste/modalities/<modality>/providers/__init__.py`. The registry type is `dict[Provider, ClientSelector[{Modality}Client]]`.
 11. Add the provider's official API docs link to `src/celeste/providers/api_references.md`.
 
 ### Protocol-based providers
@@ -83,21 +83,21 @@ Use `templates/protocols/` only when implementing a new wire format. Add a modal
 
 The steps above assume a new provider. For a new wire API on an existing one (e.g. Interactions next to GenerateContent), the delta is:
 
-1. Steps 1–3 are already done — enum, auth, and exports stay untouched.
+1. Keep the existing provider enum, auth registration and wire package exports.
 2. Copy `templates/providers/` into `src/celeste/providers/<provider>/<new_api>/`, including `__init__.py`.
-3. On the modality side, rename the existing `client.py` to `<old_api>.py` and its classes `{Provider}{Modality}Client` → `{Provider}{Api}{Modality}Client`; the new backend lands in `<new_api>.py` with the same shape.
-4. The new `client.py` is the dispatcher (`templates/modalities/{modality_slug}/providers/{provider_slug}/_dispatcher.py.template`): selects a backend in `model_post_init`, merges mapper lists, copies endpoint ClassVars, and forwards every hook a backend customizes — `tests/unit_tests/test_dispatcher_delegation.py` fails CI naming any hook you missed (`ModalityClient`'s docstring describes the hook surface).
+3. On the modality side, rename the existing `client.py` to `<old_api>.py` and its classes to `{Provider}{Api}{Modality}Client` and `{Provider}{Api}{Modality}Stream`. Add the second backend in `<new_api>.py` with the same structure.
+4. Copy `templates/modalities/{modality_slug}/providers/{provider_slug}/_multi_backend_client.py.template` to `client.py`. The registered `{Provider}{Modality}Client` becomes the shared base. Set `_default_base_url` to the API-key default. Import the concrete clients inside `_select_client(model, auth)` and return the class selected by model ID or authentication.
 5. `parameters.py` now serves two backends, so every set carries its backend token: rename the existing classes to `{Api1}NameMapper` and the existing list to `{PROVIDER}_{API1}_PARAMETER_MAPPERS`, then add the parallel `{Api2}` set with `{PROVIDER}_{API2}_PARAMETER_MAPPERS` — no bare set survives in a multi-backend file. Same-file helper functions take the backend token as a suffix (`map_grounding_vertex` / `map_grounding_interactions`).
-6. Step 10 is a no-op: the `PROVIDERS` entry keeps pointing at `{Provider}{Modality}Client` — the registry never branches.
+6. Each concrete client inherits `{Provider}{Api}Mixin` first and `{Provider}{Modality}Client` second. Keep the existing provider exports and `PROVIDERS` entry. Add the registered client's module to the mypy override that checks `_select_client` return types in `pyproject.toml`.
 7. Live probes before pinning: the endpoint version must serve every catalog model (stable and preview ids); `Model.streaming` flips only after a live call through celeste's stream path; model ids verified against the new API's reference. A mapper may only write fields that exist in that reference — the wire-contract matrix asserts our mapping, not the API's truth.
-8. Tests: dispatch-selection asserts on `client._strategy`, per-backend `_init_request` payload tests, and wire-contract matrix rows for the new mapper list. The delegation guard (`tests/unit_tests/test_dispatcher_delegation.py`) picks the new dispatcher up automatically from the registry — no new rows.
+8. For each route, assert that `create_client()` returns the expected concrete class and an instance of the registered provider client. Check each backend's `_init_request` payload and add wire-contract matrix rows for its mappers.
 9. Before calling it done, run the provider's integration tests (`make integration-test`) — they are the only check that proves wire fields against the live API. Sort failures into billing / auth / pre-existing before treating any as a code defect; when the API reference and live serving disagree, live serving wins.
 
 ### Adding a modality
 
 1. Copy `templates/modalities/{modality_slug}/` into `src/celeste/modalities/<modality>/`, then add each provider through the steps above (route 4 in `templates/README.md`).
 2. Add the `Modality`, `Domain`, and `Operation` members and the `DOMAIN_OPERATION_TO_MODALITY` row in `src/celeste/core.py`.
-3. Register in this order: `_CLIENT_MAP`, the model loop, and `__all__` in `src/celeste/__init__.py`, then `src/celeste/modalities/__init__.py`. New members, rows, and entries go last; import lists and `__all__` stay sorted.
+3. Register in this order: `_CLIENT_MAP`, the model loop, and `__all__` in `src/celeste/__init__.py`, then `src/celeste/modalities/__init__.py`. Add a literal `create_client()` overload for the modality before the generic overload and check its return type in `tests/typing/create_client.py`. New members, rows, and entries go last. Keep import lists and `__all__` sorted.
 4. Add the domain namespace in `src/celeste/namespaces/domains.py` and export it from `src/celeste/namespaces/__init__.py`.
 5. Aggregate the provider catalogs in `src/celeste/modalities/<modality>/models.py`.
 6. Add each wire API's docs link to `src/celeste/providers/api_references.md`.
