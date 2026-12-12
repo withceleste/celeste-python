@@ -1,7 +1,10 @@
-"""Google images client (Interactions or Vertex selected by auth)."""
+"""Google images backend selection."""
 
-from typing import Any, ClassVar
+from typing import ClassVar
 
+from celeste.auth import Authentication
+from celeste.client import BackendSelector
+from celeste.models import Model
 from celeste.providers.google.auth import GoogleADC
 from celeste.providers.google.interactions.config import BASE_URL
 
@@ -13,18 +16,19 @@ from .vertex import GoogleVertexImagesClient
 _MODEL_IDS = frozenset(m.id for m in MODELS)
 
 
-class GoogleImagesClient(ImagesClient):
-    """Google images client: constructing it returns the Vertex backend for GoogleADC auth, else Interactions."""
+class GoogleImagesBackendSelector(BackendSelector[ImagesClient]):
+    """Use Vertex for GoogleADC and Interactions for API keys."""
 
     _default_base_url: ClassVar[str] = BASE_URL
 
-    def __new__(cls, **data: Any) -> Any:
-        if data["model"].id not in _MODEL_IDS:
-            msg = f"Unknown Google images model: {data['model'].id}"
+    @staticmethod
+    def select(model: Model, auth: Authentication) -> type[ImagesClient]:
+        if model.id not in _MODEL_IDS:
+            msg = f"Unknown Google images model: {model.id}"
             raise ValueError(msg)
-        if isinstance(data["auth"], GoogleADC):
-            return GoogleVertexImagesClient(**data)
-        return GoogleInteractionsImagesClient(**data)
+        if isinstance(auth, GoogleADC):
+            return GoogleVertexImagesClient
+        return GoogleInteractionsImagesClient
 
 
-__all__ = ["GoogleImagesClient"]
+__all__ = ["GoogleImagesBackendSelector"]

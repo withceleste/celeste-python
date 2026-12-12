@@ -1,6 +1,6 @@
 """Google provider for images modality."""
 
-from .client import GoogleImagesClient
+from .client import GoogleImagesBackendSelector
 from .models import MODELS
 
-__all__ = ["MODELS", "GoogleImagesClient"]
+__all__ = ["MODELS", "GoogleImagesBackendSelector"]

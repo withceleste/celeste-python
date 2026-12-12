@@ -1,37 +1,39 @@
 """Unit tests for audio transcription request building."""
 
-from typing import Any
-
 import pytest
-from pydantic import SecretStr
 
+from celeste import Modality, Operation, Provider, create_client
 from celeste.artifacts import AudioArtifact
-from celeste.auth import AuthHeader
-from celeste.core import Modality, Operation, Provider
+from celeste.auth import NoAuth
 from celeste.mime_types import AudioMimeType
-from celeste.modalities.audio.io import AudioInput
-from celeste.modalities.audio.providers.elevenlabs.client import ElevenLabsAudioClient
-from celeste.modalities.audio.providers.groq.client import GroqAudioClient
-from celeste.modalities.audio.providers.mistral.client import MistralAudioClient
-from celeste.modalities.audio.providers.openai.client import OpenAIAudioClient
-from celeste.models import Model
+from celeste.modalities.audio import AudioClient, AudioInput
+from celeste.modalities.audio.providers.elevenlabs.speech_to_text import (
+    ElevenLabsSpeechToTextAudioClient,
+)
+from celeste.modalities.audio.providers.elevenlabs.text_to_speech import (
+    ElevenLabsTextToSpeechAudioClient,
+)
+from celeste.modalities.audio.providers.groq import GroqAudioClient
+from celeste.modalities.audio.providers.mistral import MistralAudioClient
+from celeste.modalities.audio.providers.openai import OpenAIAudioClient
 
 type _Transcriber = (
-    ElevenLabsAudioClient | GroqAudioClient | MistralAudioClient | OpenAIAudioClient
+    ElevenLabsSpeechToTextAudioClient
+    | GroqAudioClient
+    | MistralAudioClient
+    | OpenAIAudioClient
 )
 
-# Provider -> (client class, model id, auth header, request fields beyond the file).
-_CLIENTS: dict[Provider, tuple[type[_Transcriber], str, AuthHeader, dict[str, Any]]] = {
+# Provider -> (transcriber, model id, request fields beyond the file).
+_TRANSCRIBERS: dict[Provider, tuple[type[_Transcriber], str, dict[str, str]]] = {
     Provider.ELEVENLABS: (
-        ElevenLabsAudioClient,
+        ElevenLabsSpeechToTextAudioClient,
         "scribe_v2",
-        AuthHeader(secret=SecretStr("test"), header="xi-api-key", prefix=""),
         {"model_id": "scribe_v2", "language_code": "en"},
     ),
     Provider.GROQ: (
         GroqAudioClient,
         "whisper-large-v3-turbo",
-        AuthHeader(secret=SecretStr("test")),
         {
             "model": "whisper-large-v3-turbo",
             "response_format": "json",
@@ -41,13 +43,11 @@ _CLIENTS: dict[Provider, tuple[type[_Transcriber], str, AuthHeader, dict[str, An
     Provider.MISTRAL: (
         MistralAudioClient,
         "voxtral-mini-latest",
-        AuthHeader(secret=SecretStr("test")),
         {"model": "voxtral-mini-latest", "language": "en"},
     ),
     Provider.OPENAI: (
         OpenAIAudioClient,
         "gpt-4o-mini-transcribe",
-        AuthHeader(secret=SecretStr("test")),
         {
             "model": "gpt-4o-mini-transcribe",
             "response_format": "json",
@@ -58,20 +58,19 @@ _CLIENTS: dict[Provider, tuple[type[_Transcriber], str, AuthHeader, dict[str, An
 
 
 def _client(provider: Provider) -> _Transcriber:
-    client_cls, model_id, auth, _ = _CLIENTS[provider]
-    return client_cls(
-        model=Model(
-            id=model_id,
-            provider=provider,
-            display_name=model_id,
-            operations={Modality.AUDIO: {Operation.TRANSCRIBE}},
-        ),
-        auth=auth,
+    backend, model, _ = _TRANSCRIBERS[provider]
+    client = create_client(
+        Modality.AUDIO,
+        Operation.TRANSCRIBE,
         provider=provider,
+        model=model,
+        auth=NoAuth(),
     )
+    assert isinstance(client, backend)
+    return client
 
 
-@pytest.mark.parametrize("provider", list(_CLIENTS))
+@pytest.mark.parametrize("provider", list(_TRANSCRIBERS))
 def test_transcription_request_and_transcript_text(provider: Provider) -> None:
     audio = AudioArtifact(data=b"fake-audio", mime_type=AudioMimeType.WAV)
     client = _client(provider)
@@ -79,14 +78,44 @@ def test_transcription_request_and_transcript_text(provider: Provider) -> None:
     assert client._init_request(AudioInput(audio=audio)) == {"file": audio}
     request = client._build_request(AudioInput(audio=audio), language="en")
     assert request["file"] is audio
-    assert request == {"file": audio, **_CLIENTS[provider][3]}
+    assert request == {"file": audio, **_TRANSCRIBERS[provider][2]}
     assert client._parse_content({"text": "hello world"}) == "hello world"
 
 
-def test_elevenlabs_dispatcher_selects_stt_backend() -> None:
-    client = _client(Provider.ELEVENLABS)
-    assert client._transcribe_endpoint == "/v1/speech-to-text"
-    assert client._speak_endpoint is None
+@pytest.mark.parametrize(
+    ("model", "backend", "speak_endpoint", "transcribe_endpoint"),
+    [
+        (
+            "eleven_v4",
+            ElevenLabsTextToSpeechAudioClient,
+            "/v1/text-to-speech/{voice_id}",
+            None,
+        ),
+        ("scribe_v2", ElevenLabsSpeechToTextAudioClient, None, "/v1/speech-to-text"),
+    ],
+)
+def test_elevenlabs_selects_backend_by_model(
+    model: str,
+    backend: type[AudioClient],
+    speak_endpoint: str | None,
+    transcribe_endpoint: str | None,
+) -> None:
+    client = create_client(
+        Modality.AUDIO, provider=Provider.ELEVENLABS, model=model, auth=NoAuth()
+    )
+    assert type(client) is backend
+    assert client._speak_endpoint == speak_endpoint
+    assert client._transcribe_endpoint == transcribe_endpoint
+
+
+def test_elevenlabs_rejects_unknown_audio_model() -> None:
+    with (
+        pytest.warns(UserWarning, match="not registered"),
+        pytest.raises(ValueError, match="Unknown ElevenLabs audio model"),
+    ):
+        create_client(
+            Modality.AUDIO, provider=Provider.ELEVENLABS, model="unknown", auth=NoAuth()
+        )
 
 
 def test_openai_parse_usage_drops_duration_only_usage() -> None:

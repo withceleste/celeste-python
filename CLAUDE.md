@@ -21,19 +21,19 @@ Celeste: unified multi-modal AI SDK for Python (3.12+, uv). One client API acros
    - Dirs are named after the API: `anthropic/messages`, `cohere/chat`, `elevenlabs/text_to_speech`.
    - Parameter mapper classes here carry no `.name`.
 2. `src/celeste/modalities/<modality>/providers/<vendor>/` — composition layer.
-   - `client.py` composes wire mixin + modality client; `parameters.py` binds unified `.name`s; `models.py` is the model catalog.
+   - `client.py` composes a wire mixin with a modality client or selects among several such clients. `parameters.py` binds unified `.name`s and `models.py` is the model catalog.
 3. `src/celeste/protocols/` + `src/celeste/modalities/text/protocols/` — shared protocol base clients: a protocol is a wire format served by many vendors (currently `chatcompletions`, `openresponses`).
    - RULE: editing a protocol changes every inheriting vendor (DeepSeek, Moonshot, Groq, Mistral, HuggingFace, ...).
    - Vendor-specific behavior goes in that vendor's override (`client.py` / `parameters.py`), never in the shared base.
 
 Multi-backend providers (one provider, several wire APIs — e.g. Google):
 
-- The `PROVIDERS` registry always maps a `Provider` to one `{Provider}{Modality}Client` class. It never branches and never holds functions.
-- `client.py` is then a dispatcher: `{Provider}{Modality}Client({Modality}Client)` keeps `_default_base_url` and defines only `__new__`, which picks the backend (by auth and/or model id) and returns that backend's instance — nothing is forwarded. Construction returns `{Provider}{Api}{Modality}Client`, so `isinstance(client, {Provider}{Modality}Client)` is False and the registry entry carries `# type: ignore[type-abstract]`.
+- The `PROVIDERS` registry holds one class per provider. Use `dict[Provider, type[{Modality}Client]]` for direct clients. Use `dict[Provider, ClientMapEntry[{Modality}Client]]` when a modality also registers selectors.
+- In `client.py`, implement `{Provider}{Modality}BackendSelector(BackendSelector[{Modality}Client])`. Its static `select(model, auth)` returns a concrete client class. `create_client()` resolves authentication before selection and constructs that class once. Set `_default_base_url` to the API-key default so `get_base_url()` works without credentials.
 - Each backend is the old single-backend client body in an api-named file (`interactions.py`, `vertex.py`), classes renamed `{Provider}{Api}{Modality}Client`; every mapper set in `parameters.py` takes the backend token too (`VertexTemperatureMapper`, `GOOGLE_VERTEX_PARAMETER_MAPPERS`) — a bare set never coexists with a tokened one.
-- Where variation lives, in escalation order: endpoint ClassVar (`_generate_endpoint`, `_edit_endpoint`) for same-wire operations → `_build_url` auth branch for the same wire format on another host (Vertex) → dispatcher only for genuinely different wire formats.
+- Where variation lives, in escalation order: endpoint ClassVar (`_generate_endpoint`, `_edit_endpoint`) for same-wire operations → `_build_url` auth branch for the same wire format on another host (Vertex) → backend selector only for genuinely different wire formats.
 
-Naming: wire mixin `{Provider}{Api}Client` (`GoogleInteractionsClient`); registered composite `{Provider}{Modality}Client` (`GoogleTextClient`); per-backend composite `{Provider}{Api}{Modality}Client` (`GoogleInteractionsTextClient`). The prefix is always the `Provider` enum name, never a brand or model family (`Google`, not `Gemini`). Composition files always alias the wire imports — `{Provider}{Api}Client as {Provider}{Api}Mixin`, `{Provider}{Api}Stream as _{Provider}{Api}Stream` — and never alias `config`.
+Use `{Provider}{Api}Client` for the wire mixin (`GoogleInteractionsClient`), `{Provider}{Modality}Client` for a single backend (`OpenAITextClient`), `{Provider}{Modality}BackendSelector` for selection (`GoogleTextBackendSelector`), and `{Provider}{Api}{Modality}Client` for each backend (`GoogleInteractionsTextClient`). The prefix is always the `Provider` enum name, never a brand or model family (`Google`, not `Gemini`). Composition files always alias the wire imports — `{Provider}{Api}Client as {Provider}{Api}Mixin`, `{Provider}{Api}Stream as _{Provider}{Api}Stream` — and never alias `config`.
 
 Template-first: copy new provider/modality files from `templates/`; providers using an existing protocol may instead copy/adapt an existing compatible provider (route 2 in `templates/README.md`). Never write provider/modality files from scratch. `templates/protocols/` is for a new wire format. Routing map: `templates/README.md`. Registration checklist: CONTRIBUTING.md "Adding a provider" / "Adding a second API to an existing provider".
 
@@ -72,7 +72,7 @@ Template-first: copy new provider/modality files from `templates/`; providers us
 ## Testing
 
 - `make ci` is the gate. House style: wire-contract tests are data-driven over mapper lists (`_map` / `_at` in `tests/unit_tests/test_parameter_wire_contracts.py`); request-payload tests call `client._init_request(...)` directly; stream parse tests instantiate via `object.__new__(...)`; never mock httpx in provider/parameter tests (only `tests/unit_tests/test_http.py` touches the transport).
-- Every new wire mapper list joins the `test_parameter_wire_contracts.py` matrix; a multi-backend dispatcher gets selection asserts on `type(create_client(...))`.
+- Every new wire mapper list joins the `test_parameter_wire_contracts.py` matrix. Assert `type(create_client(...))` for every route through a backend selector.
 - A test must earn its place: focused, guarding real behavior, parametrized over cases instead of duplicated. No test ceremony, no coverage bloat. If a test is not clearly required, no test is better than a weak one.
 
 ## Transport quirks

@@ -538,7 +538,26 @@ class ModalityClient[
         return request
 
 
+class BackendSelector[Client: ModalityClient](ABC):
+    """Choose a concrete client class for a provider with multiple wire APIs."""
+
+    _default_base_url: ClassVar[str]
+
+    @staticmethod
+    @abstractmethod
+    def select(model: Model, auth: Authentication) -> type[Client]:
+        """Select the backend for the resolved model and authentication."""
+        ...
+
+
+type ClientMapEntry[Client: ModalityClient] = (
+    type[Client] | type[BackendSelector[Client]]
+)
+
+
 __all__ = [
     "APIMixin",
+    "BackendSelector",
+    "ClientMapEntry",
     "ModalityClient",
 ]

@@ -1,6 +1,6 @@
 """ElevenLabs provider for audio modality."""
 
-from .client import ElevenLabsAudioClient
+from .client import ElevenLabsAudioBackendSelector
 from .models import MODELS
 
-__all__ = ["MODELS", "ElevenLabsAudioClient"]
+__all__ = ["MODELS", "ElevenLabsAudioBackendSelector"]

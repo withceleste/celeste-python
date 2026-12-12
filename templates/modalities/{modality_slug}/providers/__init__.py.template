@@ -5,6 +5,9 @@ from celeste.core import Provider
 from ..client import {Modality}Client
 from .{provider_slug} import {Provider}{Modality}Client
 
+# When a provider has multiple backends, import ClientMapEntry from celeste.client,
+# use dict[Provider, ClientMapEntry[{Modality}Client]], and register its
+# {Provider}{Modality}BackendSelector alongside the single-backend clients.
 PROVIDERS: dict[Provider, type[{Modality}Client]] = {
     Provider.{PROVIDER}: {Provider}{Modality}Client,
 }

@@ -1,10 +1,15 @@
 """Celeste - Open source, type-safe primitives for multi-modal AI."""
 
 import warnings
+from typing import Literal, TypedDict, Unpack, overload
 
 from pydantic import SecretStr
 
-from celeste import providers as _providers  # noqa: F401
+from celeste import (
+    client as _client,
+    modalities as _modalities,
+    providers as _providers,  # noqa: F401
+)
 from celeste.auth import Authentication, AuthHeader, NoAuth
 from celeste.client import ModalityClient
 from celeste.core import Modality, Operation, Protocol, Provider
@@ -60,7 +65,9 @@ from celeste.types import (
     VideoPart,
 )
 
-_CLIENT_MAP: dict[tuple[Modality, Provider | Protocol], type[ModalityClient]] = {
+_CLIENT_MAP: dict[
+    tuple[Modality, Provider | Protocol], _client.ClientMapEntry[ModalityClient]
+] = {
     **{(Modality.TEXT, p): c for p, c in _text_providers.items()},
     **{(Modality.IMAGES, p): c for p, c in _images_providers.items()},
     **{(Modality.VIDEOS, p): c for p, c in _videos_providers.items()},
@@ -139,6 +146,92 @@ def _resolve_model(
     return model
 
 
+class _CreateClientOptions(TypedDict, total=False):
+    provider: Provider | None
+    model: Model | str | None
+    api_key: str | SecretStr | None
+    auth: Authentication | None
+    protocol: Protocol | None
+    base_url: str | None
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.TEXT],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.text.TextClient: ...
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.EMBEDDINGS],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.embeddings.EmbeddingsClient: ...
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.IMAGES],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.images.ImagesClient: ...
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.VIDEOS],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.videos.VideosClient: ...
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.AUDIO],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.audio.AudioClient: ...
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.SEGMENTATION],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.segmentation.SegmentationClient: ...
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.LIVE],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.live.LiveClient: ...
+
+
+@overload
+def create_client(
+    modality: Literal[Modality.DECISION],
+    operation: Operation | None = None,
+    **options: Unpack[_CreateClientOptions],
+) -> _modalities.decision.DecisionClient: ...
+
+
+@overload
+def create_client(
+    modality: Modality | None = None,
+    operation: Operation | None = None,
+    provider: Provider | None = None,
+    model: Model | str | None = None,
+    api_key: str | SecretStr | None = None,
+    auth: Authentication | None = None,
+    protocol: Protocol | None = None,
+    base_url: str | None = None,
+) -> ModalityClient: ...
+
+
 def create_client(
     modality: Modality | None = None,
     operation: Operation | None = None,
@@ -198,7 +291,7 @@ def create_client(
 
     if (modality, target) not in _CLIENT_MAP:
         raise ClientNotFoundError(modality=modality, provider=target)
-    modality_client_class = _CLIENT_MAP[(modality, target)]
+    client_entry = _CLIENT_MAP[(modality, target)]
 
     # Auth resolution: BYOA for protocol path, credentials for provider path
     if protocol is not None and provider is None:
@@ -215,7 +308,12 @@ def create_client(
             override_key=api_key,
         )
 
-    return modality_client_class(
+    if issubclass(client_entry, _client.BackendSelector):
+        client_class = client_entry.select(resolved_model, resolved_auth)
+    else:
+        client_class = client_entry
+
+    return client_class(
         modality=modality,
         model=resolved_model,
         provider=provider,

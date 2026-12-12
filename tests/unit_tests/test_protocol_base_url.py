@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from celeste import Protocol, create_client
+from celeste import Modality, Operation, Protocol, Provider, create_client
 from celeste.auth import AuthHeader, NoAuth
 from celeste.exceptions import ModelNotFoundError
 from celeste.modalities.text.protocols.chatcompletions.client import (
@@ -32,8 +32,8 @@ def test_protocol_resolves_client_and_auth(
         protocol=protocol,
         base_url="https://example.com",
         model="unregistered-model",
-        modality="text",
-        operation="generate",
+        modality=Modality.TEXT,
+        operation=Operation.GENERATE,
         api_key=api_key,
     )
 
@@ -44,12 +44,27 @@ def test_protocol_resolves_client_and_auth(
     assert client.base_url == "https://example.com"
 
 
+def test_explicit_protocol_takes_precedence_over_provider_selector() -> None:
+    client = create_client(
+        Modality.TEXT,
+        provider=Provider.GOOGLE,
+        model="gemini-2.5-flash",
+        protocol=Protocol.OPENRESPONSES,
+        base_url="https://proxy.example.com",
+        auth=NoAuth(),
+    )
+    assert type(client) is OpenResponsesTextClient
+    assert client.provider is Provider.GOOGLE
+    assert client.protocol is Protocol.OPENRESPONSES
+    assert client.base_url == "https://proxy.example.com"
+
+
 def test_base_url_defaults_to_openresponses_protocol() -> None:
     client = create_client(
         base_url="http://localhost:11434",
         model="unregistered-model",
-        modality="text",
-        operation="generate",
+        modality=Modality.TEXT,
+        operation=Operation.GENERATE,
     )
     assert isinstance(client, OpenResponsesTextClient)
     assert client.protocol is Protocol.OPENRESPONSES
@@ -58,11 +73,11 @@ def test_base_url_defaults_to_openresponses_protocol() -> None:
 def test_provider_accepts_custom_model_and_base_url() -> None:
     with pytest.warns(UserWarning, match="not registered"):
         client = create_client(
-            provider="openai",
+            provider=Provider.OPENAI,
             base_url="https://proxy.example.com",
             model="unregistered-model",
-            modality="text",
-            operation="generate",
+            modality=Modality.TEXT,
+            operation=Operation.GENERATE,
             api_key="key",
         )
     assert client.base_url == "https://proxy.example.com"
@@ -72,8 +87,8 @@ def test_missing_protocol_provider_and_base_url_is_rejected() -> None:
     with pytest.raises(ModelNotFoundError):
         create_client(
             model="unregistered-model",
-            modality="text",
-            operation="generate",
+            modality=Modality.TEXT,
+            operation=Operation.GENERATE,
         )
 
 
