@@ -8,7 +8,7 @@ MODELS: list[tuple[Provider, str, dict[str, int | str]]] = [
     (Provider.COHERE, "command-a-plus-05-2026", {"thinking_budget": 1024}),
     (Provider.GOOGLE, "gemini-2.5-flash-lite", {"thinking_level": "high"}),
     (Provider.MISTRAL, "mistral-small-2603", {"thinking_level": "high"}),
-    (Provider.OPENAI, "gpt-5-nano", {"thinking_level": "low"}),
+    (Provider.OPENAI, "gpt-6-luna", {"thinking_level": "low"}),
     (Provider.XAI, "grok-3-mini", {"thinking_level": "low"}),
 ]
 
