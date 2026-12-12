@@ -2,10 +2,10 @@
 
 from celeste.parameters import ParameterMapper
 from celeste.providers.byteplus.videos.parameters import (
-    AspectRatioMapper as _AspectRatioMapper,
     DurationMapper as _DurationMapper,
     FirstFrameMapper as _FirstFrameMapper,
     LastFrameMapper as _LastFrameMapper,
+    RatioMapper as _RatioMapper,
     ReferenceImagesMapper as _ReferenceImagesMapper,
     ResolutionMapper as _ResolutionMapper,
 )
@@ -14,20 +14,20 @@ from celeste.types import VideoContent
 from ...parameters import VideoParameter
 
 
-class AspectRatioMapper(_AspectRatioMapper):
-    """Map aspect_ratio to BytePlus's --ratio prompt flag."""
+class AspectRatioMapper(_RatioMapper):
+    """Map aspect_ratio to BytePlus's ratio parameter."""
 
     name = VideoParameter.ASPECT_RATIO
 
 
 class ResolutionMapper(_ResolutionMapper):
-    """Map resolution to BytePlus's --resolution prompt flag."""
+    """Map resolution to BytePlus's resolution parameter."""
 
     name = VideoParameter.RESOLUTION
 
 
 class DurationMapper(_DurationMapper):
-    """Map duration to BytePlus's --duration prompt flag."""
+    """Map duration to BytePlus's duration parameter."""
 
     name = VideoParameter.DURATION
 
