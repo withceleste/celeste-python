@@ -20,18 +20,24 @@ class GoogleGenerateContentStream:
 
     _error_type_fields: ClassVar[tuple[str, ...]] = ("status", "code")
     _response_model_key: ClassVar[str] = GoogleGenerateContentClient._response_model_key
+    _response_metadata: dict[str, Any]
     _content_parts: list[dict[str, Any]]
     _grounding_part_fragments: list[list[dict[str, Any]]]
     _grounding_metadata: list[dict[str, Any]]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         super().__init__(*args, **kwargs)
+        self._response_metadata = {}
         self._content_parts = []
         self._grounding_part_fragments = []
         self._grounding_metadata = []
 
     def _parse_chunk(self, event_data: dict[str, Any]) -> Any | None:  # noqa: ANN401
-        """Capture native Parts and grounding before normal chunk filtering."""
+        """Capture response metadata, native Parts and grounding before chunk filtering."""
+        for key, value in event_data.items():
+            if key not in GoogleGenerateContentClient._content_fields:
+                self._response_metadata[key] = value
+
         candidates = event_data.get("candidates", [])
         if candidates:
             candidate = candidates[0]
@@ -96,13 +102,8 @@ class GoogleGenerateContentStream:
     def _aggregate_raw_response(
         self, chunks: list[Any], raw_events: list[dict[str, Any]]
     ) -> dict[str, Any] | None:
-        """Prefer cumulative usage, falling back to the final candidate without usage."""
-        for event in reversed(raw_events):
-            if isinstance(event.get("usageMetadata"), dict):
-                return event
-        if raw_events and self._parse_chunk_finish_reason(raw_events[-1]) is not None:
-            return raw_events[-1]
-        return None
+        """Response fields such as modelVersion and usageMetadata can arrive separately."""
+        return self._response_metadata or None
 
     def _parse_chunk_finish_reason(
         self, event_data: dict[str, Any]
