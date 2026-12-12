@@ -103,17 +103,16 @@ class BytePlusVideosClient(APIMixin):
             self._handle_error_response(status_response)
             status_data: dict[str, Any] = status_response.json()
             status = status_data.get("status")
+            if not status:
+                msg = f"BytePlus task {task_id} has no status"
+                raise ValueError(msg)
             logger.debug(f"BytePlus task {task_id} status: {status}")
 
             if status == config.STATUS_SUCCEEDED:
                 logger.info(f"BytePlus task {task_id} completed in {elapsed:.0f}s")
                 return status_data
 
-            if status in (
-                config.STATUS_FAILED,
-                config.STATUS_CANCELLED,
-                config.STATUS_EXPIRED,
-            ):
+            if status not in (config.STATUS_QUEUED, config.STATUS_RUNNING):
                 msg = f"BytePlus task {task_id} {status}"
                 error = status_data.get("error")
                 if isinstance(error, dict) and (detail := error.get("message")):

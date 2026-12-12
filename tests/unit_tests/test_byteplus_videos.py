@@ -34,6 +34,8 @@ def _client(
     [
         ({"status": "cancelled"}, "cancelled"),
         ({"status": "expired", "error": None}, "expired"),
+        ({"status": "unexpected"}, "unexpected"),
+        ({}, "has no status"),
         (
             {"status": "failed", "error": {"message": "Invalid input"}},
             "failed: Invalid input",
@@ -45,8 +47,9 @@ async def test_polling_stops_on_unsuccessful_task(
 ) -> None:
     client = _client(monkeypatch, response)
 
-    with pytest.raises(ValueError, match=f"^BytePlus task cgt-123 {message}$"):
+    with pytest.raises(ValueError) as exc_info:
         await client.generate("A rolling wave")
+    assert str(exc_info.value) == f"BytePlus task cgt-123 {message}"
 
 
 async def test_polling_continues_until_success(monkeypatch: pytest.MonkeyPatch) -> None:
