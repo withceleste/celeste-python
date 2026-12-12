@@ -8,7 +8,7 @@ from celeste.modalities.images import ImageChunk
 @pytest.mark.parametrize(
     ("provider", "model"),
     [
-        (Provider.OPENAI, "gpt-image-1-mini"),
+        (Provider.OPENAI, "gpt-image-2.6-flare"),
         (Provider.BYTEPLUS, "seedream-4-0-250828"),
     ],
 )
