@@ -246,7 +246,7 @@ class TestExtendedUsageAttributes:
         assert "gen_ai.response.model" not in telemetry.output_attributes(output)
 
 
-@pytest.mark.parametrize("version", ["gemini-2.5-flash-001", "", None])
+@pytest.mark.parametrize("version", ["gemini-2.5-flash-001", "", "  ", None])
 async def test_generate_content_response_model(
     version: str | None,
     exporter: tuple[InMemorySpanExporter, TracerProvider],
@@ -280,7 +280,7 @@ async def test_generate_content_response_model(
         assert output.metadata["model"] == "gemini-2.5-flash"
         assert output.metadata["raw_response"] == terminal
         attrs = span.attributes or {}
-        if version:
+        if version and version.strip():
             assert output.metadata["response_model"] == version
             assert attrs["gen_ai.response.model"] == version
         else:

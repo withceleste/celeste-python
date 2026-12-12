@@ -96,10 +96,12 @@ class GoogleGenerateContentStream:
     def _aggregate_raw_response(
         self, chunks: list[Any], raw_events: list[dict[str, Any]]
     ) -> dict[str, Any] | None:
-        """The last chunk carrying cumulative usageMetadata is response-shaped."""
+        """Prefer cumulative usage, falling back to the final candidate without usage."""
         for event in reversed(raw_events):
             if isinstance(event.get("usageMetadata"), dict):
                 return event
+        if raw_events and self._parse_chunk_finish_reason(raw_events[-1]) is not None:
+            return raw_events[-1]
         return None
 
     def _parse_chunk_finish_reason(

@@ -237,7 +237,7 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
         if raw_response is not None:
             metadata["raw_response"] = raw_response
             response_model = raw_response.get(self._response_model_key)
-            if isinstance(response_model, str) and response_model:
+            if isinstance(response_model, str) and response_model.strip():
                 metadata["response_model"] = response_model
             usage = self._usage_from_raw_response(raw_response)
         output = self._output_class(

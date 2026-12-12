@@ -492,7 +492,7 @@ class ModalityClient[
             "raw_response": response_data,
         }
         response_model = response_data.get(self._response_model_key)
-        if isinstance(response_model, str) and response_model:
+        if isinstance(response_model, str) and response_model.strip():
             metadata["response_model"] = response_model
         if self.provider is not None:
             metadata["provider"] = self.provider

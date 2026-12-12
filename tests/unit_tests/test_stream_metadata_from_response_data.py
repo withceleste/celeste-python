@@ -175,3 +175,15 @@ async def test_google_vertex_stream_builds_metadata_from_event_response_data() -
     raw_events = metadata.get("raw_events", [])
     assert len(raw_events) == 1
     assert raw_events[0].get("usageMetadata", {}).get("totalTokenCount") == 3
+
+
+async def test_vertex_final_candidate_can_report_a_model_without_usage() -> None:
+    event = {
+        "candidates": [{"finishReason": "STOP"}],
+        "modelVersion": "gemini-2.5-flash-001",
+    }
+    stream = GoogleVertexTextStream(async_iter([event]))
+    _ = [chunk async for chunk in stream]
+
+    assert stream.output.metadata["response_model"] == event["modelVersion"]
+    assert stream.output.metadata["raw_response"] == event
