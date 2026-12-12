@@ -26,6 +26,10 @@ from .parameters import OPENAI_PARAMETER_MAPPERS
 class OpenAITextStream(_OpenAIResponsesStream, _OpenResponsesTextStream):
     """OpenAI streaming for text modality."""
 
+    def _parse_chunk(self, event_data: dict[str, Any]) -> TextChunk | None:
+        """Normalize the event before the parser retains the terminal response."""
+        return super()._parse_chunk(self._normalize_event(event_data))
+
     def _aggregate_signature(
         self, chunks: list[TextChunk], raw_events: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:

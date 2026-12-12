@@ -83,9 +83,9 @@ async def test_openai_stream_uses_one_terminal_response(
     items = terminal.get("output") or [reasoning, call]
     done = {"type": "response.output_item.done", "output_index": 1, "item": call}
     events = [
+        {**done, "item": {**call, "call_id": "superseded"}},
         done,
         {"type": "response.output_item.done", "output_index": 0, "item": reasoning},
-        done,
         {"type": f"response.{status}", "response": response},
     ]
     stream = OpenAITextStream(async_iter(events))
