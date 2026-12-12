@@ -121,17 +121,29 @@ def test_interactions_build_request_first_and_last_frame() -> None:
     assert request["response_format"]["aspect_ratio"] == "9:16"
 
 
-def test_interactions_build_request_reference_images() -> None:
+@pytest.mark.parametrize(
+    ("video", "task", "part_types"),
+    [
+        (None, "reference_to_video", ["image", "image", "text"]),
+        (
+            VideoArtifact(data=b"vid", mime_type=VideoMimeType.MP4),
+            "edit",
+            ["video", "image", "image", "text"],
+        ),
+    ],
+)
+def test_interactions_build_request_reference_images(
+    video: VideoArtifact | None, task: str, part_types: list[str]
+) -> None:
     client = _client("gemini-omni-flash-preview")
 
     request = client._build_request(
-        VideoInput(prompt="a cat with yarn"),
+        VideoInput(prompt="a cat with yarn", video=video),
         reference_images=[IMAGE, IMAGE],
     )
 
-    parts = request["input"]
-    assert [p["type"] for p in parts] == ["image", "image", "text"]
-    assert request["generation_config"]["video_config"]["task"] == "reference_to_video"
+    assert request["generation_config"]["video_config"]["task"] == task
+    assert [part["type"] for part in request["input"]] == part_types
 
 
 @pytest.mark.parametrize(

@@ -284,11 +284,11 @@ def _flat_input_parts(request: dict[str, Any]) -> list[dict[str, Any]]:
     return parts
 
 
-def _set_video_task(request: dict[str, Any], task: str) -> None:
-    """Set generation_config.video_config.task."""
-    request.setdefault("generation_config", {}).setdefault("video_config", {})[
-        "task"
-    ] = task
+def _video_config(request: dict[str, Any]) -> dict[str, Any]:
+    """Return the video configuration shared by frame and reference mappers."""
+    generation_config = request.setdefault("generation_config", {})
+    video_config: dict[str, Any] = generation_config.setdefault("video_config", {})
+    return video_config
 
 
 class ResolutionMapper(ParameterMapper[VideoContent]):
@@ -348,7 +348,7 @@ class FirstFrameMapper(ParameterMapper[VideoContent]):
 
         parts = _flat_input_parts(request)
         request["input"] = [build_content_part(validated_value, "image"), *parts]
-        _set_video_task(request, "image_to_video")
+        _video_config(request)["task"] = "image_to_video"
         return request
 
 
@@ -375,12 +375,12 @@ class LastFrameMapper(ParameterMapper[VideoContent]):
             build_content_part(validated_value, "image"),
             *parts[1:],
         ]
-        _set_video_task(request, "image_to_video")
+        _video_config(request)["task"] = "image_to_video"
         return request
 
 
 class ReferenceImagesMapper(ParameterMapper[VideoContent]):
-    """Map reference_images to leading image parts with video_config.task reference_to_video."""
+    """Place reference images after the source video for edits or first for generation."""
 
     def map(
         self,
@@ -395,8 +395,12 @@ class ReferenceImagesMapper(ParameterMapper[VideoContent]):
 
         parts = _flat_input_parts(request)
         image_parts = [build_content_part(img, "image") for img in validated_value]
-        request["input"] = [*image_parts, *parts]
-        _set_video_task(request, "reference_to_video")
+        video_config = _video_config(request)
+        if video_config.get("task") == "edit":
+            request["input"] = [parts[0], *image_parts, *parts[1:]]
+        else:
+            request["input"] = [*image_parts, *parts]
+            video_config["task"] = "reference_to_video"
         return request
 
 
