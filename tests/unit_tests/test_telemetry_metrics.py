@@ -183,3 +183,16 @@ async def test_stream_without_output_records_only_duration(
     assert duration.count == 1
     assert duration.attributes.get("error.type") == ("RuntimeError" if fail else None)
     assert "gen_ai.response.model" not in duration.attributes
+
+
+def test_sync_stream_closed_before_first_read_records_duration(
+    meter_setup: InMemoryMetricReader,
+) -> None:
+    with telemetry.trace_stream(
+        TelemetryStream(async_iter([])), telemetry.tracer.start_span("test")
+    ):
+        pass
+
+    (duration,) = _collect_metric(meter_setup, "gen_ai.client.operation.duration")
+    assert duration.count == 1
+    assert "gen_ai.response.model" not in duration.attributes

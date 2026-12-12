@@ -503,12 +503,13 @@ class _TracedStream:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        """Exit sync context — close the retained chunk generator, then delegate to inner Stream."""
+        """Close the sync iterator and finalize even if iteration never started."""
         if self._sync_generator is not None:
             generator = self._sync_generator()
             if generator is not None:
                 generator.close()
         self._inner.__exit__(exc_type, exc_val, exc_tb)
+        self._finalize()
 
     def __repr__(self) -> str:
         """Developer-friendly representation showing inner stream state."""
