@@ -22,7 +22,7 @@ class BytePlusVideosClient(APIMixin):
 
     The BytePlus Videos API uses async polling:
     1. POST to /api/v3/contents/generations/tasks to submit job
-    2. Poll GET /api/v3/contents/generations/tasks/{task_id} until succeeded/failed
+    2. Poll GET /api/v3/contents/generations/tasks/{task_id} until a terminal status
     3. Return final response
 
     Usage:
@@ -59,13 +59,7 @@ class BytePlusVideosClient(APIMixin):
         extra_headers: dict[str, str] | None = None,
         **parameters: Any,
     ) -> dict[str, Any]:
-        """Make HTTP request with async polling for BytePlus video generation.
-
-        Handles the complete async polling workflow:
-        1. Submit job to CONTENT_GENERATIONS endpoint
-        2. Poll CONTENT_STATUS endpoint until succeeded/failed/canceled
-        3. Return response with final status data
-        """
+        """Submit a BytePlus video generation task and poll until it finishes."""
         headers = await self._json_headers(extra_headers)
 
         if endpoint is None:
@@ -109,20 +103,20 @@ class BytePlusVideosClient(APIMixin):
             self._handle_error_response(status_response)
             status_data: dict[str, Any] = status_response.json()
             status = status_data.get("status")
+            if not status:
+                msg = f"BytePlus task {task_id} has no status"
+                raise ValueError(msg)
             logger.debug(f"BytePlus task {task_id} status: {status}")
 
             if status == config.STATUS_SUCCEEDED:
                 logger.info(f"BytePlus task {task_id} completed in {elapsed:.0f}s")
                 return status_data
 
-            if status in (config.STATUS_FAILED, config.STATUS_CANCELED):
-                error = status_data.get("error", {})
-                error_msg = (
-                    error.get("message", "Unknown error")
-                    if isinstance(error, dict)
-                    else "Unknown error"
-                )
-                msg = f"BytePlus task {task_id} failed: {error_msg}"
+            if status not in (config.STATUS_QUEUED, config.STATUS_RUNNING):
+                msg = f"BytePlus task {task_id} {status}"
+                error = status_data.get("error")
+                if isinstance(error, dict) and (detail := error.get("message")):
+                    msg += f": {detail}"
                 raise ValueError(msg)
 
             await asyncio.sleep(config.POLLING_INTERVAL)

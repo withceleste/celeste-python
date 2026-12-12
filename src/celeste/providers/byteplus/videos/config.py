@@ -17,6 +17,6 @@ POLLING_INTERVAL = 5  # seconds
 POLLING_TIMEOUT = 300  # 5 minutes
 
 # Status Constants
+STATUS_QUEUED = "queued"
+STATUS_RUNNING = "running"
 STATUS_SUCCEEDED = "succeeded"
-STATUS_FAILED = "failed"
-STATUS_CANCELED = "canceled"
