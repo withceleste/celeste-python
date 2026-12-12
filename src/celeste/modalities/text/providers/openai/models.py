@@ -21,7 +21,7 @@ MODELS: list[Model] = [
         provider=Provider.OPENAI,
         display_name="GPT-6.3 Astra",
         operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
-        streaming=False,
+        streaming=True,
         parameter_constraints={
             Parameter.MAX_TOKENS: Range(min=16, max=128000),
             TextParameter.THINKING_LEVEL: Choice(
