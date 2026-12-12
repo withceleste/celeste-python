@@ -6,7 +6,8 @@ from celeste import Modality, Operation, Provider, create_client
 from celeste.artifacts import AudioArtifact
 from celeste.auth import NoAuth
 from celeste.mime_types import AudioMimeType
-from celeste.modalities.audio import AudioClient, AudioInput
+from celeste.modalities.audio import AudioInput
+from celeste.modalities.audio.providers.elevenlabs import ElevenLabsAudioClient
 from celeste.modalities.audio.providers.elevenlabs.speech_to_text import (
     ElevenLabsSpeechToTextAudioClient,
 )
@@ -96,13 +97,14 @@ def test_transcription_request_and_transcript_text(provider: Provider) -> None:
 )
 def test_elevenlabs_selects_backend_by_model(
     model: str,
-    backend: type[AudioClient],
+    backend: type[ElevenLabsAudioClient],
     speak_endpoint: str | None,
     transcribe_endpoint: str | None,
 ) -> None:
     client = create_client(
         Modality.AUDIO, provider=Provider.ELEVENLABS, model=model, auth=NoAuth()
     )
+    assert isinstance(client, ElevenLabsAudioClient)
     assert type(client) is backend
     assert client._speak_endpoint == speak_endpoint
     assert client._transcribe_endpoint == transcribe_endpoint

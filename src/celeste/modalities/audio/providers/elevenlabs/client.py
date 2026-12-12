@@ -1,28 +1,31 @@
-"""ElevenLabs audio backend selection."""
+"""ElevenLabs audio client."""
 
 from typing import ClassVar
 
 from celeste.auth import Authentication
-from celeste.client import BackendSelector
 from celeste.models import Model
 from celeste.providers.elevenlabs.text_to_speech.config import BASE_URL
 
 from ...client import AudioClient
 from .models import ELEVENLABS_STT_MODELS, ELEVENLABS_TTS_MODELS
-from .speech_to_text import ElevenLabsSpeechToTextAudioClient
-from .text_to_speech import ElevenLabsTextToSpeechAudioClient
 
 _TTS_MODEL_IDS = frozenset(m.id for m in ELEVENLABS_TTS_MODELS)
 _STT_MODEL_IDS = frozenset(m.id for m in ELEVENLABS_STT_MODELS)
 
 
-class ElevenLabsAudioBackendSelector(BackendSelector[AudioClient]):
-    """Select text-to-speech or speech-to-text by model ID."""
+class ElevenLabsAudioClient(AudioClient):
+    """Base client for ElevenLabs audio backends."""
 
     _default_base_url: ClassVar[str] = BASE_URL
 
-    @staticmethod
-    def select(model: Model, auth: Authentication) -> type[AudioClient]:
+    @classmethod
+    def _select_client(
+        cls, model: Model, auth: Authentication
+    ) -> type["ElevenLabsAudioClient"]:
+        """Select text-to-speech or speech-to-text by model ID."""
+        from .speech_to_text import ElevenLabsSpeechToTextAudioClient
+        from .text_to_speech import ElevenLabsTextToSpeechAudioClient
+
         if model.id in _TTS_MODEL_IDS:
             return ElevenLabsTextToSpeechAudioClient
         if model.id in _STT_MODEL_IDS:
@@ -31,4 +34,4 @@ class ElevenLabsAudioBackendSelector(BackendSelector[AudioClient]):
         raise ValueError(msg)
 
 
-__all__ = ["ElevenLabsAudioBackendSelector"]
+__all__ = ["ElevenLabsAudioClient"]

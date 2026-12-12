@@ -1,6 +1,6 @@
 """Google provider for text modality."""
 
-from .client import GoogleTextBackendSelector
+from .client import GoogleTextClient
 from .models import MODELS
 
-__all__ = ["MODELS", "GoogleTextBackendSelector"]
+__all__ = ["MODELS", "GoogleTextClient"]

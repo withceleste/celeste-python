@@ -8,8 +8,8 @@ from celeste.artifacts import ImageArtifact, VideoArtifact
 from celeste.auth import AuthHeader
 from celeste.core import Modality, Operation, Provider
 from celeste.mime_types import ImageMimeType, VideoMimeType
-from celeste.modalities.videos import VideosClient
 from celeste.modalities.videos.io import VideoInput
+from celeste.modalities.videos.providers.google import GoogleVideosClient
 from celeste.modalities.videos.providers.google.interactions import (
     GoogleInteractionsVideosClient,
 )
@@ -28,13 +28,15 @@ def _model(model_id: str) -> Model:
     )
 
 
-def _client(model_id: str) -> VideosClient:
-    return create_client(
+def _client(model_id: str) -> GoogleVideosClient:
+    client = create_client(
         modality=Modality.VIDEOS,
         model=_model(model_id),
         provider=Provider.GOOGLE,
         auth=AuthHeader(secret=SecretStr("test"), header="x-goog-api-key", prefix=""),
     )
+    assert isinstance(client, GoogleVideosClient)
+    return client
 
 
 def test_veo_model_dispatches_to_veo_backend(monkeypatch: pytest.MonkeyPatch) -> None:

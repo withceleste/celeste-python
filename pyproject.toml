@@ -186,7 +186,7 @@ module = "celeste.namespaces.domains"
 # ImageContent includes list[ImageArtifact], which is invariant in DecisionValue.
 disable_error_code = ["arg-type"]
 
-# Selectors and public typing checks must enforce the client type for each modality.
+# Enforce provider-specific return types on _select_client and check the public API.
 [[tool.mypy.overrides]]
 module = [
     "celeste.modalities.audio.providers.elevenlabs.client",

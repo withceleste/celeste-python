@@ -1,13 +1,13 @@
 """Text providers."""
 
-from celeste.client import ClientMapEntry
+from celeste.client import ClientSelector
 from celeste.core import Provider
 
 from ..client import TextClient
 from .anthropic import AnthropicTextClient
 from .cohere import CohereTextClient
 from .deepseek import DeepSeekTextClient
-from .google import GoogleTextBackendSelector
+from .google import GoogleTextClient
 from .groq import GroqTextClient
 from .huggingface import HuggingFaceTextClient
 from .meta import MetaTextClient
@@ -18,11 +18,11 @@ from .openai import OpenAITextClient
 from .openrouter import OpenRouterTextClient
 from .xai import XAITextClient
 
-PROVIDERS: dict[Provider, ClientMapEntry[TextClient]] = {
+PROVIDERS: dict[Provider, ClientSelector[TextClient]] = {
     Provider.ANTHROPIC: AnthropicTextClient,
     Provider.COHERE: CohereTextClient,
     Provider.DEEPSEEK: DeepSeekTextClient,
-    Provider.GOOGLE: GoogleTextBackendSelector,
+    Provider.GOOGLE: GoogleTextClient,
     Provider.GROQ: GroqTextClient,
     Provider.HUGGINGFACE: HuggingFaceTextClient,
     Provider.META: MetaTextClient,

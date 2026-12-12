@@ -29,9 +29,9 @@ from celeste.types import (
     VideoPart,
 )
 
-from ...client import TextClient
 from ...io import TextInput
 from ...streaming import TextStream
+from .client import GoogleTextClient
 from .grounding import map_grounding_interactions
 from .parameters import GOOGLE_INTERACTIONS_PARAMETER_MAPPERS
 
@@ -79,7 +79,7 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
         ]
 
 
-class GoogleInteractionsTextClient(GoogleInteractionsMixin, TextClient):
+class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
     """Google text client (Interactions API)."""
 
     @classmethod

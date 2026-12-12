@@ -9,6 +9,7 @@ from celeste.auth import AuthHeader
 from celeste.core import Modality, Operation, Provider
 from celeste.mime_types import ImageMimeType
 from celeste.modalities.images.io import ImageInput
+from celeste.modalities.images.providers.google import GoogleImagesClient
 from celeste.modalities.images.providers.google.interactions import (
     GoogleInteractionsImagesClient,
 )
@@ -36,6 +37,7 @@ def test_api_key_auth_dispatches_to_interactions_backend() -> None:
         model=_model(),
         auth=_api_key_auth(),
     )
+    assert isinstance(client, GoogleImagesClient)
     assert type(client) is GoogleInteractionsImagesClient
 
 
@@ -46,6 +48,7 @@ def test_google_adc_auth_dispatches_to_vertex_backend() -> None:
         model=_model(),
         auth=GoogleADC(project_id="p"),
     )
+    assert isinstance(client, GoogleImagesClient)
     assert type(client) is GoogleVertexImagesClient
 
 

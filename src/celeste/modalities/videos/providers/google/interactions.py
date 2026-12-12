@@ -12,12 +12,12 @@ from celeste.providers.google.interactions.client import (
 from celeste.providers.google.utils import build_content_part, download_video
 from celeste.types import VideoContent
 
-from ...client import VideosClient
 from ...io import VideoInput
+from .client import GoogleVideosClient
 from .parameters import GOOGLE_INTERACTIONS_PARAMETER_MAPPERS
 
 
-class GoogleInteractionsVideosClient(GoogleInteractionsMixin, VideosClient):
+class GoogleInteractionsVideosClient(GoogleInteractionsMixin, GoogleVideosClient):
     """Google videos client (Interactions API)."""
 
     _generate_endpoint = config.GoogleInteractionsEndpoint.CREATE_INTERACTION

@@ -13,12 +13,12 @@ from celeste.providers.google.generate_content.client import (
 from celeste.providers.google.utils import build_media_part
 from celeste.types import ImageContent
 
-from ...client import ImagesClient
 from ...io import ImageFinishReason, ImageInput
+from .client import GoogleImagesClient
 from .parameters import GOOGLE_VERTEX_PARAMETER_MAPPERS
 
 
-class GoogleVertexImagesClient(GoogleGenerateContentMixin, ImagesClient):
+class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
     """Google images client (Vertex / GenerateContent)."""
 
     _edit_endpoint = config.GoogleGenerateContentEndpoint.GENERATE_CONTENT

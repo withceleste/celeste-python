@@ -16,7 +16,7 @@ from celeste import (
 )
 from celeste.auth import NoAuth
 from celeste.exceptions import ClientNotFoundError, ModelNotFoundError
-from celeste.modalities.text import TextClient
+from celeste.modalities.text.providers.google import GoogleTextClient
 from celeste.modalities.text.providers.google.interactions import (
     GoogleInteractionsTextClient,
 )
@@ -144,7 +144,7 @@ def test_create_client_resolves_provider_client(text_model: Model) -> None:
     ids=["api-key", "adc"],
 )
 def test_google_text_selects_backend_by_auth(
-    api_key: str | None, auth: GoogleADC | None, backend: type[TextClient]
+    api_key: str | None, auth: GoogleADC | None, backend: type[GoogleTextClient]
 ) -> None:
     client = create_client(
         Modality.TEXT,
@@ -154,6 +154,7 @@ def test_google_text_selects_backend_by_auth(
         auth=auth,
         base_url="https://proxy.example.com",
     )
+    assert isinstance(client, GoogleTextClient)
     assert type(client) is backend
     assert client.base_url == "https://proxy.example.com"
 

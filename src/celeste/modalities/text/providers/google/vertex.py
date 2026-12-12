@@ -36,9 +36,9 @@ from celeste.types import (
     VideoPart,
 )
 
-from ...client import TextClient
 from ...io import TextInput
 from ...streaming import TextStream
+from .client import GoogleTextClient
 from .grounding import map_grounding_vertex
 from .parameters import GOOGLE_VERTEX_PARAMETER_MAPPERS
 
@@ -85,7 +85,7 @@ class GoogleVertexTextStream(_GoogleGenerateContentStream, TextStream):
         ]
 
 
-class GoogleVertexTextClient(GoogleGenerateContentMixin, TextClient):
+class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
     """Google text client (Vertex / GenerateContent)."""
 
     @classmethod

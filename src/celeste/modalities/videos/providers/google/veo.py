@@ -9,12 +9,12 @@ from celeste.providers.google.veo import config
 from celeste.providers.google.veo.client import GoogleVeoClient as GoogleVeoMixin
 from celeste.types import VideoContent
 
-from ...client import VideosClient
 from ...io import VideoInput
+from .client import GoogleVideosClient
 from .parameters import GOOGLE_VEO_PARAMETER_MAPPERS
 
 
-class GoogleVeoVideosClient(GoogleVeoMixin, VideosClient):
+class GoogleVeoVideosClient(GoogleVeoMixin, GoogleVideosClient):
     """Google videos client (Veo API)."""
 
     _generate_endpoint = config.GoogleVeoEndpoint.CREATE_VIDEO

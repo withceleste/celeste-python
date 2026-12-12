@@ -1,11 +1,12 @@
 """Base client for modality-specific AI operations."""
 
+import typing
 import warnings
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator
 from functools import partial
 from json import JSONDecodeError
-from typing import Any, ClassVar, Unpack
+from typing import Any, ClassVar, Self, Unpack
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
@@ -200,6 +201,11 @@ class ModalityClient[
     protocol: Protocol | None = None
     auth: Authentication = Field(exclude=True)
     base_url: str | None = Field(None, exclude=True)
+
+    @classmethod
+    def _select_client(cls, model: Model, auth: Authentication) -> type[Self]:
+        """Return the client class to construct for the resolved model and auth."""
+        return cls
 
     @property
     def http_client(self) -> HTTPClient:
@@ -538,26 +544,17 @@ class ModalityClient[
         return request
 
 
-class BackendSelector[Client: ModalityClient](ABC):
-    """Choose a concrete client class for a provider with multiple wire APIs."""
+class ClientSelector[Client: ModalityClient](typing.Protocol):
+    """Class-level interface shared by registered provider and protocol clients."""
 
-    _default_base_url: ClassVar[str]
+    @property
+    def _default_base_url(self) -> str: ...
 
-    @staticmethod
-    @abstractmethod
-    def select(model: Model, auth: Authentication) -> type[Client]:
-        """Select the backend for the resolved model and authentication."""
-        ...
-
-
-type ClientMapEntry[Client: ModalityClient] = (
-    type[Client] | type[BackendSelector[Client]]
-)
+    def _select_client(self, model: Model, auth: Authentication) -> type[Client]: ...
 
 
 __all__ = [
     "APIMixin",
-    "BackendSelector",
-    "ClientMapEntry",
+    "ClientSelector",
     "ModalityClient",
 ]

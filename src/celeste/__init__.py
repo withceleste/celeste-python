@@ -66,7 +66,7 @@ from celeste.types import (
 )
 
 _CLIENT_MAP: dict[
-    tuple[Modality, Provider | Protocol], _client.ClientMapEntry[ModalityClient]
+    tuple[Modality, Provider | Protocol], _client.ClientSelector[ModalityClient]
 ] = {
     **{(Modality.TEXT, p): c for p, c in _text_providers.items()},
     **{(Modality.IMAGES, p): c for p, c in _images_providers.items()},
@@ -291,7 +291,7 @@ def create_client(
 
     if (modality, target) not in _CLIENT_MAP:
         raise ClientNotFoundError(modality=modality, provider=target)
-    client_entry = _CLIENT_MAP[(modality, target)]
+    registered_client = _CLIENT_MAP[(modality, target)]
 
     # Auth resolution: BYOA for protocol path, credentials for provider path
     if protocol is not None and provider is None:
@@ -308,11 +308,7 @@ def create_client(
             override_key=api_key,
         )
 
-    if issubclass(client_entry, _client.BackendSelector):
-        client_class = client_entry.select(resolved_model, resolved_auth)
-    else:
-        client_class = client_entry
-
+    client_class = registered_client._select_client(resolved_model, resolved_auth)
     return client_class(
         modality=modality,
         model=resolved_model,

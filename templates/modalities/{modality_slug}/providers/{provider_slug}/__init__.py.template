@@ -1,6 +1,5 @@
 """{Provider} provider for {modality} modality."""
 
-# For multiple backends, import and export {Provider}{Modality}BackendSelector here.
 from .client import {Provider}{Modality}Client
 from .models import MODELS
 
