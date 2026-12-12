@@ -175,3 +175,24 @@ async def test_google_vertex_stream_builds_metadata_from_event_response_data() -
     raw_events = metadata.get("raw_events", [])
     assert len(raw_events) == 1
     assert raw_events[0].get("usageMetadata", {}).get("totalTokenCount") == 3
+
+
+@pytest.mark.parametrize("with_usage", [False, True])
+async def test_vertex_model_version_is_independent_of_usage(with_usage: bool) -> None:
+    usage = {"usageMetadata": {"promptTokenCount": 2}}
+    version = {"modelVersion": "gemini-2.5-flash-001"}
+    terminal = {
+        **version,
+        "candidates": [
+            {"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}
+        ],
+    }
+    events = [usage, terminal] if with_usage else [terminal]
+    stream = GoogleVertexTextStream(async_iter(events))
+    _ = [chunk async for chunk in stream]
+
+    assert stream.output.content == "ok"
+    assert stream.output.metadata["response_model"] == version["modelVersion"]
+    assert stream.output.metadata["raw_response"] == (
+        {**usage, **version} if with_usage else version
+    )

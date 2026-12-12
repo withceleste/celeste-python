@@ -37,6 +37,7 @@ class GoogleGenerateContentClient(APIMixin):
 
     _default_base_url: ClassVar[str] = config.BASE_URL
     _usage_key: ClassVar[str] = "usageMetadata"
+    _response_model_key: ClassVar[str] = "modelVersion"
     _content_fields: ClassVar[set[str]] = {"candidates"}
 
     def _get_vertex_endpoint(self, gemini_endpoint: str) -> str:

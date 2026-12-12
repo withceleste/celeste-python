@@ -57,6 +57,7 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
     _output_class: ClassVar[type[Output]]
     _empty_content: ClassVar[Any]
     _error_type_fields: ClassVar[tuple[str, ...]] = ("type", "code")
+    _response_model_key: ClassVar[str] = "model"
 
     def __init__(
         self,
@@ -235,10 +236,8 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
         usage: Usage | None = None
         if raw_response is not None:
             metadata["raw_response"] = raw_response
-            if (
-                isinstance(response_model := raw_response.get("model"), str)
-                and response_model
-            ):
+            response_model = raw_response.get(self._response_model_key)
+            if isinstance(response_model, str) and response_model.strip():
                 metadata["response_model"] = response_model
             usage = self._usage_from_raw_response(raw_response)
         output = self._output_class(

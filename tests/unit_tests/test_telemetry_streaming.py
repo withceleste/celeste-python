@@ -13,9 +13,10 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
 )
 from opentelemetry.trace import StatusCode
 
-from celeste import telemetry
+from celeste import Modality, create_client, telemetry
 from celeste.exceptions import StreamNotExhaustedError
 from celeste.io import Output, Usage
+from celeste.providers.google.auth import GoogleADC
 from tests.unit_tests._telemetry_helpers import (
     TelemetryOutput,
     TelemetryStream,
@@ -243,6 +244,48 @@ class TestExtendedUsageAttributes:
         )
 
         assert "gen_ai.response.model" not in telemetry.output_attributes(output)
+
+
+@pytest.mark.parametrize("version", ["gemini-2.5-flash-001", "", "  ", None])
+async def test_generate_content_response_model(
+    version: str | None,
+    exporter: tuple[InMemorySpanExporter, TracerProvider],
+) -> None:
+    """Unary and streaming spans report only the version returned by Vertex."""
+    in_memory, provider = exporter
+    client = create_client(
+        Modality.TEXT, model="gemini-2.5-flash", auth=GoogleADC(project_id="test")
+    )
+    content = {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+    terminal: dict[str, Any] = {"usageMetadata": {"promptTokenCount": 1}}
+    if version is not None:
+        terminal["modelVersion"] = version
+    with (
+        patch.object(telemetry, "tracer", provider.get_tracer("test")),
+        patch.object(
+            type(client), "_make_request", return_value={**content, **terminal}
+        ),
+        patch.object(
+            type(client),
+            "_make_stream_request",
+            return_value=async_iter([content, terminal]),
+        ),
+    ):
+        unary = await client.generate("hello")
+        stream = client.stream.generate("hello")
+        _ = [chunk async for chunk in stream]
+
+    spans = in_memory.get_finished_spans()
+    for output, span in zip((unary, stream.output), spans, strict=True):
+        assert output.metadata["model"] == "gemini-2.5-flash"
+        assert output.metadata["raw_response"] == terminal
+        attrs = span.attributes or {}
+        if version and version.strip():
+            assert output.metadata["response_model"] == version
+            assert attrs["gen_ai.response.model"] == version
+        else:
+            assert "response_model" not in output.metadata
+            assert "gen_ai.response.model" not in attrs
 
 
 class TestNoSpanActivationInAnext:
