@@ -738,18 +738,19 @@ def test_google_veo_frames_land_in_instances() -> None:
     assert instance["referenceImages"][0]["referenceType"] == "asset"
 
 
-@pytest.mark.parametrize(
-    ("name", "value", "flag"),
-    [
-        (V.DURATION, 6, "--duration 6"),
-        (V.RESOLUTION, "1080p", "--resolution 1080p"),
-        (V.ASPECT_RATIO, "16:9", "--ratio 16:9"),
-    ],
-)
-def test_byteplus_options_are_prompt_flags(name: str, value: object, flag: str) -> None:
+def test_byteplus_video_options_preserve_prompt() -> None:
+    model = get_model("dreamina-seedance-2-5-260628", provider=Provider.BYTEPLUS)
     request = {"content": [{"type": "text", "text": "A sunrise"}]}
-    text = _map(BYTEPLUS, name, value, request)["content"][0]["text"]
-    assert text == f"A sunrise {flag}"
+    request = _map(BYTEPLUS, V.ASPECT_RATIO, "16:9", request, model)
+    request = _map(BYTEPLUS, V.RESOLUTION, "1080p", request, model)
+    request = _map(BYTEPLUS, V.DURATION, -1, request, model)
+
+    assert request == {
+        "content": [{"type": "text", "text": "A sunrise"}],
+        "ratio": "16:9",
+        "resolution": "1080p",
+        "duration": -1,
+    }
 
 
 @pytest.mark.parametrize(

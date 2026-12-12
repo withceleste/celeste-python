@@ -3,84 +3,27 @@
 from typing import Any
 
 from celeste.models import Model
-from celeste.parameters import ParameterMapper
+from celeste.parameters import FieldMapper, ParameterMapper
 from celeste.types import VideoContent
 from celeste.utils import build_data_url
 
 
-class DurationMapper(ParameterMapper[VideoContent]):
-    """Map duration parameter to BytePlus text prompt format.
+class DurationMapper(FieldMapper[VideoContent]):
+    """Map duration to BytePlus duration field."""
 
-    Appends --duration to the text prompt.
-    Supported values: 2-12 seconds.
-    """
-
-    def map(
-        self, request: dict[str, Any], value: object, model: Model
-    ) -> dict[str, Any]:
-        """Transform duration into provider request."""
-        validated_value = self._validate_value(value, model)
-        if validated_value is None:
-            return request
-
-        content = request.get("content", [])
-        for item in content:
-            if item.get("type") == "text":
-                text = item.get("text", "")
-                item["text"] = f"{text} --duration {validated_value}"
-                break
-
-        return request
+    field = "duration"
 
 
-class ResolutionMapper(ParameterMapper[VideoContent]):
-    """Map resolution parameter to BytePlus text prompt format.
+class ResolutionMapper(FieldMapper[VideoContent]):
+    """Map resolution to BytePlus resolution field."""
 
-    Appends --resolution to the text prompt.
-    Supported values: 480p, 720p, 1080p.
-    """
-
-    def map(
-        self, request: dict[str, Any], value: object, model: Model
-    ) -> dict[str, Any]:
-        """Transform resolution into provider request."""
-        validated_value = self._validate_value(value, model)
-        if validated_value is None:
-            return request
-
-        content = request.get("content", [])
-        for item in content:
-            if item.get("type") == "text":
-                text = item.get("text", "")
-                item["text"] = f"{text} --resolution {validated_value}"
-                break
-
-        return request
+    field = "resolution"
 
 
-class AspectRatioMapper(ParameterMapper[VideoContent]):
-    """Map aspect_ratio parameter to BytePlus text prompt format.
+class RatioMapper(FieldMapper[VideoContent]):
+    """Map aspect_ratio to BytePlus ratio field."""
 
-    Appends --ratio to the text prompt.
-    Supported values: 16:9, 4:3, 1:1, 3:4, 9:16, 21:9, adaptive.
-    """
-
-    def map(
-        self, request: dict[str, Any], value: object, model: Model
-    ) -> dict[str, Any]:
-        """Transform aspect_ratio into provider request."""
-        validated_value = self._validate_value(value, model)
-        if validated_value is None:
-            return request
-
-        content = request.get("content", [])
-        for item in content:
-            if item.get("type") == "text":
-                text = item.get("text", "")
-                item["text"] = f"{text} --ratio {validated_value}"
-                break
-
-        return request
+    field = "ratio"
 
 
 class ReferenceImagesMapper(ParameterMapper[VideoContent]):
@@ -163,10 +106,10 @@ class LastFrameMapper(ParameterMapper[VideoContent]):
 
 
 __all__ = [
-    "AspectRatioMapper",
     "DurationMapper",
     "FirstFrameMapper",
     "LastFrameMapper",
+    "RatioMapper",
     "ReferenceImagesMapper",
     "ResolutionMapper",
 ]
