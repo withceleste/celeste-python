@@ -367,8 +367,11 @@ def record_output(
     output: Output[Any],
     metric_attributes: dict[str, Any],
 ) -> None:
-    """Emit span attrs, content event, and token usage for a successful Output."""
-    span.set_attributes(output_attributes(output))
+    """Record the output and add the served model to this call's metric attributes."""
+    attrs = output_attributes(output)
+    span.set_attributes(attrs)
+    if response_model := attrs.get("gen_ai.response.model"):
+        metric_attributes["gen_ai.response.model"] = response_model
     output_event = _output_messages_event(output)
     if output_event is not None:
         span.add_event("gen_ai.output.messages", attributes=output_event)
@@ -386,28 +389,26 @@ def gen_ai_span(
 ) -> Iterator[tuple[Any, dict[str, Any]]]:
     """Open a GenAI span and record operation duration on exit.
 
-    Yields ``(span, request_attrs)``. On any exception, the duration is recorded
-    with ``error.type`` set; on success it's recorded plain.
+    Yields the span and per-call attributes shared by token and duration metrics.
+    On failure the duration includes ``error.type``.
     """
-    request_attrs = request_attributes(
+    metric_attrs = request_attributes(
         model=model, provider=provider, protocol=protocol, modality=modality
     )
-    span_attrs = (
-        {**request_attrs, **extra_attributes} if extra_attributes else request_attrs
-    )
+    span_attrs = {**metric_attrs, **(extra_attributes or {})}
     started = time.monotonic()
     error: BaseException | None = None
     with tracer.start_as_current_span(
         span_name(modality, model), attributes=span_attrs
     ) as span:
         try:
-            yield span, request_attrs
+            yield span, metric_attrs
         except BaseException as exc:
             error = exc
             raise
         finally:
             record_operation_duration(
-                time.monotonic() - started, request_attrs, error=error
+                time.monotonic() - started, metric_attrs, error=error
             )
 
 
@@ -423,7 +424,7 @@ class _TracedStream:
         """Initialize wrapper around a constructed Stream and a detached span."""
         self._inner = inner
         self._span = span
-        self._metric_attributes = metric_attributes or {}
+        self._metric_attributes = dict(metric_attributes or {})
         self._started = time.monotonic()
         self._seen_first = False
         self._ended = False
@@ -436,6 +437,8 @@ class _TracedStream:
 
     async def __anext__(self) -> Any:
         """Yield next chunk; emit TTFC on first, finalize span on terminal events."""
+        if self._ended:
+            raise StopAsyncIteration
         try:
             chunk = await self._inner.__anext__()
         except (StopAsyncIteration, asyncio.CancelledError):
@@ -502,12 +505,13 @@ class _TracedStream:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        """Exit sync context — close the retained chunk generator, then delegate to inner Stream."""
+        """Close the sync iterator and finalize even if iteration never started."""
         if self._sync_generator is not None:
             generator = self._sync_generator()
             if generator is not None:
                 generator.close()
         self._inner.__exit__(exc_type, exc_val, exc_tb)
+        self._finalize()
 
     def __repr__(self) -> str:
         """Developer-friendly representation showing inner stream state."""
@@ -530,22 +534,22 @@ class _TracedStream:
         self._finalize()
 
     def _finalize(self) -> None:
-        """End the span exactly once; emit usage, metrics, and output event."""
+        """Record duration once, including the served model when output is available."""
         if self._ended:
             return
         self._ended = True
-        record_operation_duration(
-            time.monotonic() - self._started,
-            self._metric_attributes,
-            error=self._error,
-        )
+        elapsed = time.monotonic() - self._started
         try:
             output = self._inner.output
         except StreamNotExhaustedError:
-            output = None
-        if output is not None:
+            pass
+        else:
             record_output(self._span, output, self._metric_attributes)
-        self._span.end()
+        finally:
+            record_operation_duration(
+                elapsed, self._metric_attributes, error=self._error
+            )
+            self._span.end()
 
 
 def trace_stream(
