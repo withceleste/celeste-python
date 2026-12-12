@@ -33,7 +33,6 @@ def _client(
     ("response", "message"),
     [
         ({"status": "cancelled"}, "cancelled"),
-        ({"status": "canceled"}, "canceled"),
         ({"status": "expired", "error": None}, "expired"),
         (
             {"status": "failed", "error": {"message": "Invalid input"}},

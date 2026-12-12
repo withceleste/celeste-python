@@ -112,7 +112,6 @@ class BytePlusVideosClient(APIMixin):
             if status in (
                 config.STATUS_FAILED,
                 config.STATUS_CANCELLED,
-                config.STATUS_CANCELED,
                 config.STATUS_EXPIRED,
             ):
                 msg = f"BytePlus task {task_id} {status}"

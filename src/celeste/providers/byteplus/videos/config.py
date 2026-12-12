@@ -20,5 +20,4 @@ POLLING_TIMEOUT = 300  # 5 minutes
 STATUS_SUCCEEDED = "succeeded"
 STATUS_FAILED = "failed"
 STATUS_CANCELLED = "cancelled"
-STATUS_CANCELED = "canceled"  # Legacy spelling
 STATUS_EXPIRED = "expired"
