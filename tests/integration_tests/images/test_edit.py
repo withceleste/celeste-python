@@ -16,6 +16,7 @@ from celeste.modalities.images import ImageOutput, ImageUsage
         (Provider.BFL, "flux-2-klein-4b", {"aspect_ratio": "512x512"}, 4),
         (Provider.BFL, "flux-kontext-pro", {"aspect_ratio": "1:1"}, 3),
         (Provider.XAI, "grok-imagine-image", {}, 0),
+        (Provider.BYTEPLUS, "seedream-4-0-250828", {}, 1),
     ],
 )
 async def test_edit(
