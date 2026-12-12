@@ -5,6 +5,7 @@ from typing import Any
 from celeste.models import Model
 from celeste.parameters import ParameterMapper
 from celeste.providers.mistral.chat.parameters import (
+    RandomSeedMapper as _RandomSeedMapper,
     ResponseFormatMapper as _ResponseFormatMapper,
 )
 from celeste.types import TextContent
@@ -18,6 +19,12 @@ from ...protocols.chatcompletions.parameters import (
     ToolChoiceMapper as _ToolChoiceMapper,
     ToolsMapper,
 )
+
+
+class SeedMapper(_RandomSeedMapper):
+    """Map seed to Mistral's random_seed parameter."""
+
+    name = TextParameter.SEED
 
 
 class OutputSchemaMapper(_ResponseFormatMapper):
@@ -53,6 +60,7 @@ class ToolChoiceMapper(_ToolChoiceMapper):
 MISTRAL_PARAMETER_MAPPERS: list[ParameterMapper[TextContent]] = [
     TemperatureMapper(),
     MaxTokensMapper(),
+    SeedMapper(),
     ThinkingLevelMapper(),
     OutputSchemaMapper(),
     ToolsMapper(),

@@ -335,6 +335,8 @@ SCALAR_PARAMETER_CASES = [
     (MOONSHOT, T.MAX_TOKENS, 120, ("max_completion_tokens",), 120),
     (MOONSHOT, T.THINKING_LEVEL, "max", ("reasoning_effort",), "max"),
     (GROQ, T.THINKING_LEVEL, "default", ("reasoning_effort",), "default"),
+    (MISTRAL, T.SEED, 7, ("random_seed",), 7),
+    (MISTRAL, T.SEED, 0, ("random_seed",), 0),
     (OPEN, T.PROMPT_CACHE_KEY, "thread-1", ("prompt_cache_key",), "thread-1"),
     (TEXT_XAI, T.PROMPT_CACHE_KEY, "thread-1", ("prompt_cache_key",), "thread-1"),
     (META, T.PROMPT_CACHE_KEY, "thread-1", ("prompt_cache_key",), "thread-1"),

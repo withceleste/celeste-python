@@ -5,10 +5,18 @@ from typing import Any, get_args, get_origin
 from pydantic import TypeAdapter
 
 from celeste.models import Model
+from celeste.parameters import FieldMapper
 from celeste.protocols.chatcompletions.parameters import (
     ResponseFormatMapper as _ResponseFormatMapper,
 )
 from celeste.structured_outputs import StrictJsonSchemaGenerator
+from celeste.types import TextContent
+
+
+class RandomSeedMapper(FieldMapper[TextContent]):
+    """Map seed to Mistral's random_seed field."""
+
+    field = "random_seed"
 
 
 class ResponseFormatMapper(_ResponseFormatMapper):
@@ -59,4 +67,4 @@ class ResponseFormatMapper(_ResponseFormatMapper):
         return request
 
 
-__all__ = ["ResponseFormatMapper"]
+__all__ = ["RandomSeedMapper", "ResponseFormatMapper"]
