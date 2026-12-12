@@ -3,14 +3,18 @@
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.generate_content.parameters import (
     AspectRatioMapper as _VertexAspectRatioMapper,
+    BackgroundMapper as _VertexBackgroundMapper,
     GoogleSearchMapper as _VertexGoogleSearchMapper,
+    ImageMimeTypeMapper as _VertexImageMimeTypeMapper,
     ImageSizeMapper as _VertexImageSizeMapper,
     MediaContentMapper as _VertexMediaContentMapper,
     ThinkingLevelMapper as _VertexThinkingLevelMapper,
 )
 from celeste.providers.google.interactions.parameters import (
     AspectRatioMapper as _InteractionsAspectRatioMapper,
+    BackgroundMapper as _InteractionsBackgroundMapper,
     GoogleSearchMapper as _InteractionsGoogleSearchMapper,
+    ImageMimeTypeMapper as _InteractionsImageMimeTypeMapper,
     ImageSizeMapper as _InteractionsImageSizeMapper,
     MediaContentMapper as _InteractionsMediaContentMapper,
     ThinkingLevelMapper as _InteractionsThinkingLevelMapper,
@@ -30,6 +34,18 @@ class VertexQualityMapper(_VertexImageSizeMapper[ImageContent]):
     """Map quality to Vertex generationConfig.imageConfig.imageSize."""
 
     name = ImageParameter.QUALITY
+
+
+class VertexBackgroundMapper(_VertexBackgroundMapper):
+    """Map background to Vertex generationConfig.imageConfig.background."""
+
+    name = ImageParameter.BACKGROUND
+
+
+class VertexOutputFormatMapper(_VertexImageMimeTypeMapper):
+    """Map output_format to Vertex imageOutputOptions.mimeType."""
+
+    name = ImageParameter.OUTPUT_FORMAT
 
 
 class VertexReferenceImagesMapper(_VertexMediaContentMapper[ImageContent]):
@@ -53,6 +69,8 @@ class VertexGroundingMapper(_VertexGoogleSearchMapper[ImageContent]):
 GOOGLE_VERTEX_PARAMETER_MAPPERS: list[ParameterMapper[ImageContent]] = [
     VertexAspectRatioMapper(),
     VertexQualityMapper(),
+    VertexBackgroundMapper(),
+    VertexOutputFormatMapper(),
     VertexReferenceImagesMapper(),
     VertexThinkingLevelMapper(),
     VertexGroundingMapper(),
@@ -69,6 +87,18 @@ class InteractionsQualityMapper(_InteractionsImageSizeMapper):
     """Map quality to Google Interactions response_format.image_size."""
 
     name = ImageParameter.QUALITY
+
+
+class InteractionsBackgroundMapper(_InteractionsBackgroundMapper):
+    """Map background to Google Interactions response_format.background."""
+
+    name = ImageParameter.BACKGROUND
+
+
+class InteractionsOutputFormatMapper(_InteractionsImageMimeTypeMapper):
+    """Map output_format to Google Interactions response_format.mime_type."""
+
+    name = ImageParameter.OUTPUT_FORMAT
 
 
 class InteractionsReferenceImagesMapper(_InteractionsMediaContentMapper[ImageContent]):
@@ -92,6 +122,8 @@ class InteractionsGroundingMapper(_InteractionsGoogleSearchMapper):
 GOOGLE_INTERACTIONS_PARAMETER_MAPPERS: list[ParameterMapper[ImageContent]] = [
     InteractionsAspectRatioMapper(),
     InteractionsQualityMapper(),
+    InteractionsBackgroundMapper(),
+    InteractionsOutputFormatMapper(),
     InteractionsReferenceImagesMapper(),
     InteractionsThinkingLevelMapper(),
     InteractionsGroundingMapper(),

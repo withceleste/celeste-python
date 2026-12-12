@@ -212,6 +212,28 @@ class ImageSizeMapper(ParameterMapper[ImageContent]):
         return request
 
 
+class BackgroundMapper(FieldMapper[ImageContent]):
+    """Map background to Google Interactions response_format.background."""
+
+    field = "response_format.background"
+
+
+class ImageMimeTypeMapper(ParameterMapper[ImageContent]):
+    """Map output_format to Google Interactions response_format.mime_type."""
+
+    def map(
+        self, request: dict[str, Any], value: object, model: Model
+    ) -> dict[str, Any]:
+        """Set the MIME type for generated images."""
+        validated_value = self._validate_value(value, model)
+        if validated_value is None:
+            return request
+
+        response_format = request.setdefault("response_format", {"type": "image"})
+        response_format["mime_type"] = f"image/{validated_value}"
+        return request
+
+
 class GoogleSearchMapper(ParameterMapper[ImageContent]):
     """Map grounding to a Google Interactions tools google_search entry."""
 
@@ -469,9 +491,11 @@ class AudioMimeTypeMapper(ParameterMapper[AudioContent]):
 __all__ = [
     "AspectRatioMapper",
     "AudioMimeTypeMapper",
+    "BackgroundMapper",
     "DurationMapper",
     "FirstFrameMapper",
     "GoogleSearchMapper",
+    "ImageMimeTypeMapper",
     "ImageSizeMapper",
     "LanguageMapper",
     "LastFrameMapper",

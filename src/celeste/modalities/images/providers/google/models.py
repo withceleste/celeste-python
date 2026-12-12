@@ -175,6 +175,10 @@ MODELS: list[Model] = [
                 ]
             ),
             ImageParameter.QUALITY: Choice(options=["1K", "2K", "4K", "8K"]),
+            ImageParameter.BACKGROUND: Choice(
+                options=["auto", "transparent", "opaque"]
+            ),
+            ImageParameter.OUTPUT_FORMAT: Choice(options=["png", "jpeg"]),
             ImageParameter.REFERENCE_IMAGES: ImagesConstraint(max_count=14),
             ImageParameter.THINKING_LEVEL: Choice(
                 options=["minimal", "medium", "high"]
