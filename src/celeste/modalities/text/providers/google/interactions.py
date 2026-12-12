@@ -26,10 +26,12 @@ from celeste.types import (
     Role,
     TextContent,
     TextPart,
+    ToolActivity,
+    ToolActivityStatus,
     VideoPart,
 )
 
-from ...io import TextInput
+from ...io import TextChunk, TextInput
 from ...streaming import TextStream
 from .client import GoogleTextClient
 from .grounding import map_grounding_interactions
@@ -45,15 +47,32 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
         super().__init__(*args, **kwargs)
         self._step_events = []
 
-    def _parse_chunk(self, event: dict[str, Any]) -> Any:  # noqa: ANN401
+    def _parse_chunk(self, event: dict[str, Any]) -> TextChunk | None:
         """Retain step lifecycle events that base chunk filtering would drop."""
         event_type = event.get("event_type") or ""
         if event_type.startswith("step.") or event_type == "interaction.completed":
             self._step_events.append(event)
         return super()._parse_chunk(event)
 
+    def _parse_chunk_tool_activity(
+        self, event_data: dict[str, Any]
+    ) -> ToolActivity | None:
+        """Report web search activity once when the call or result step starts."""
+        if event_data.get("event_type") != "step.start":
+            return None
+        step_type = (event_data.get("step") or {}).get("type")
+        if step_type == "google_search_call":
+            return ToolActivity(
+                tool_name="web_search", status=ToolActivityStatus.STARTED
+            )
+        if step_type == "google_search_result":
+            return ToolActivity(
+                tool_name="web_search", status=ToolActivityStatus.COMPLETED
+            )
+        return None
+
     def _aggregate_event_data(self, chunks: list[Any]) -> list[dict[str, Any]]:
-        """Return the retained step events (chunk metadata lacks step.start/stop)."""
+        """Include every step event, even those that produced no chunk."""
         return self._step_events
 
     def _aggregate_grounding(

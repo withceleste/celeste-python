@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from celeste.modalities.text.providers.google.interactions import (
+    GoogleInteractionsTextStream,
+)
 from celeste.providers.google.interactions.streaming import reconstruct_steps
 from celeste.providers.google.interactions.tools import tool_calls_from_steps
+from celeste.types import ToolActivity, ToolActivityStatus
+from tests.unit_tests.conftest import async_iter
 
 
 def test_reconstructs_text_step_from_deltas() -> None:
@@ -141,8 +148,8 @@ def test_reconstructs_interleaved_steps_by_index() -> None:
     assert steps[1]["arguments"] == {"location": "Paris"}
 
 
-def test_reconstructs_text_annotations_and_search_steps() -> None:
-    events = [
+def _search_events() -> list[dict[str, Any]]:
+    return [
         {
             "index": 0,
             "step": {"type": "google_search_call", "id": "s1", "signature": "sig-"},
@@ -189,7 +196,9 @@ def test_reconstructs_text_annotations_and_search_steps() -> None:
         {"index": 2, "event_type": "step.stop"},
     ]
 
-    steps = reconstruct_steps(events)
+
+def test_reconstructs_text_annotations_and_search_steps() -> None:
+    steps = reconstruct_steps(_search_events())
 
     assert steps[0]["arguments"] == {"queries": ["celeste sdk"]}
     assert steps[0]["signature"] == "sig-call"
@@ -197,6 +206,28 @@ def test_reconstructs_text_annotations_and_search_steps() -> None:
     annotations = steps[2]["content"][0]["annotations"]
     assert annotations[0]["type"] == "url_citation"
     assert annotations[0]["url"] == "https://example.com"
+
+
+async def test_search_activity_streams_once_per_step_before_the_answer() -> None:
+    stream = GoogleInteractionsTextStream(async_iter(_search_events()))
+    started, completed, answer = [chunk async for chunk in stream]
+
+    assert started.tool_activity == ToolActivity(
+        tool_name="web_search", status=ToolActivityStatus.STARTED
+    )
+    assert completed.tool_activity == ToolActivity(
+        tool_name="web_search", status=ToolActivityStatus.COMPLETED
+    )
+    for chunk in (started, completed):
+        assert chunk.metadata["event_data"]["event_type"] == "step.start"
+        assert chunk.content == ""
+    assert answer.tool_activity is None
+    assert answer.content == stream.output.content == "Celeste is a Python SDK."
+    grounding = stream.output.grounding
+    assert grounding is not None
+    assert grounding.queries == ["celeste sdk"]
+    assert grounding.search_entry_point == "<div/>"
+    assert grounding.sources[0].url == "https://example.com"
 
 
 def test_step_without_stop_is_dropped() -> None:
