@@ -189,10 +189,12 @@ def test_sync_stream_closed_before_first_read_records_duration(
     meter_setup: InMemoryMetricReader,
 ) -> None:
     with telemetry.trace_stream(
-        TelemetryStream(async_iter([])), telemetry.tracer.start_span("test")
-    ):
+        TelemetryStream(async_iter([{"delta": "unused"}])),
+        telemetry.tracer.start_span("test"),
+    ) as stream:
         pass
 
+    assert list(stream) == []
     (duration,) = _collect_metric(meter_setup, "gen_ai.client.operation.duration")
     assert duration.count == 1
     assert "gen_ai.response.model" not in duration.attributes

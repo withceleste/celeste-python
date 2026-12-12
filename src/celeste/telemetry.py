@@ -437,6 +437,8 @@ class _TracedStream:
 
     async def __anext__(self) -> Any:
         """Yield next chunk; emit TTFC on first, finalize span on terminal events."""
+        if self._ended:
+            raise StopAsyncIteration
         try:
             chunk = await self._inner.__anext__()
         except (StopAsyncIteration, asyncio.CancelledError):
