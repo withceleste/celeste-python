@@ -119,7 +119,7 @@ ELEVENLABS_TTS_MODELS: list[Model] = [
     Model(
         id="eleven_v3",
         provider=Provider.ELEVENLABS,
-        display_name="Eleven v3 (Alpha)",
+        display_name="Eleven v3",
         streaming=True,
         operations={Modality.AUDIO: {Operation.SPEAK}},
         parameter_constraints={
