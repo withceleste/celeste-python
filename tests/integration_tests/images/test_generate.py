@@ -11,7 +11,7 @@ from celeste.providers.google.auth import GoogleADC
 @pytest.mark.parametrize(
     ("provider", "model", "parameters"),
     [
-        (Provider.OPENAI, "gpt-image-1-mini", {}),
+        (Provider.OPENAI, "gpt-image-2.6-flare", {}),
         (Provider.BYTEPLUS, "seedream-4-0-250828", {}),
         (
             Provider.BFL,

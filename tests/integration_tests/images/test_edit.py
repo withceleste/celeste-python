@@ -10,7 +10,7 @@ from celeste.modalities.images import ImageOutput, ImageUsage
 @pytest.mark.parametrize(
     ("provider", "model", "parameters", "reference_count"),
     [
-        (Provider.OPENAI, "gpt-image-1-mini", {}, 0),
+        (Provider.OPENAI, "gpt-image-2.6-flare", {}, 0),
         (Provider.GOOGLE, "gemini-2.5-flash-image", {}, 0),
         (Provider.BFL, "flux-2-pro", {"aspect_ratio": "512x512"}, 7),
         (Provider.BFL, "flux-2-klein-4b", {"aspect_ratio": "512x512"}, 4),
