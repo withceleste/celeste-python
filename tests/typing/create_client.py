@@ -4,7 +4,12 @@ from typing import assert_type
 
 import celeste
 from celeste import Modality, Operation, Provider
-from celeste.artifacts import AudioArtifact
+from celeste.artifacts import (
+    AudioArtifact,
+    DocumentArtifact,
+    ImageArtifact,
+    VideoArtifact,
+)
 from celeste.client import ModalityClient
 from celeste.modalities.audio import AudioClient, AudioOutput, AudioStream
 from celeste.modalities.decision import DecisionClient
@@ -34,7 +39,11 @@ async def check_create_client(modality: Modality) -> None:
 
     videos = celeste.create_client(Modality.VIDEOS, provider=Provider.GOOGLE)
     assert_type(videos, VideosClient)
-    assert_type(await videos.generate("a wave"), VideoOutput)
+    response = await videos.generate("a wave")
+    assert_type(response, VideoOutput)
+    assert_type(await response.content.download(auth=videos.auth), VideoArtifact)
+    assert_type(response.content.sync.download(api_key="test"), VideoArtifact)
+    assert_type((await response.content.download()).get_bytes(), bytes)
 
     audio = celeste.create_client(Modality.AUDIO, model="eleven_v4")
     assert_type(audio, AudioClient)
@@ -61,3 +70,17 @@ async def check_transcription(audio: AudioArtifact) -> None:
     )
     assert_type(await client.transcribe(audio), TextOutput)
     assert_type(await celeste.audio.transcribe(audio, model="scribe_v2"), TextOutput)
+
+
+async def check_artifact_downloads(
+    audio: AudioArtifact, image: ImageArtifact, document: DocumentArtifact
+) -> None:
+    video = await celeste.videos.generate("a wave", model="gemini-omni-1.2-flash")
+    assert_type(await video.content.download(), VideoArtifact)
+    assert_type(video.content.sync.download(), VideoArtifact)
+    assert_type(await audio.download(), AudioArtifact)
+    assert_type(audio.sync.download(), AudioArtifact)
+    assert_type(await image.download(), ImageArtifact)
+    assert_type(image.sync.download(), ImageArtifact)
+    assert_type(await document.download(), DocumentArtifact)
+    assert_type(document.sync.download(), DocumentArtifact)

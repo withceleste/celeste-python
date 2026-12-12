@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 from httpx_sse import aconnect_sse
 
+from celeste.auth import Authentication
 from celeste.core import Modality, Protocol, Provider
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,7 @@ MAX_CONNECTIONS = 20
 MAX_KEEPALIVE_CONNECTIONS = 10
 DEFAULT_TIMEOUT = 180.0
 MAX_RETRIES = 2
+MAX_REDIRECTS = 20
 RETRY_BASE_DELAY = 0.5
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 
@@ -324,6 +326,59 @@ class HTTPClient:
     async def __aexit__(self, *args: Any) -> None:  # noqa: ANN401
         """Exit async context manager and cleanup connections."""
         await self.aclose()
+
+
+def has_url_credentials(url: httpx.URL) -> bool:
+    """Keep signed URLs and query-string credentials independent of provider headers."""
+    return any(
+        name.lower() in {"key", "access_token", "sig", "signature"}
+        or name.lower().endswith("-signature")
+        for name in url.params
+    )
+
+
+async def download_bytes(
+    target: httpx.URL, *, auth: Authentication | None = None
+) -> bytes:
+    """Download a complete file, dropping credentials permanently on origin changes."""
+    async with HTTPClient() as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            if (
+                target.scheme not in {"http", "https"}
+                or not target.host
+                or target.userinfo
+            ):
+                raise ValueError("Invalid media URL")
+            if has_url_credentials(target):
+                auth = None
+            headers = await auth.aget_headers() if auth is not None else {}
+            response = await client.get(
+                str(target), headers=headers, follow_redirects=False
+            )
+            if response.next_request is None:
+                break
+            # HTTPX otherwise supplies the previous host for a malformed absolute URL.
+            location = httpx.URL(response.headers["location"])
+            if location.scheme and not location.host:
+                raise ValueError("Invalid media redirect URL")
+            next_url = response.next_request.url
+            if next_url.scheme != target.scheme or next_url.netloc != target.netloc:
+                auth = None
+            target = next_url
+        else:
+            raise httpx.TooManyRedirects(
+                "Exceeded maximum allowed redirects", request=response.request
+            )
+
+    if not response.is_success:
+        raise httpx.HTTPStatusError(
+            f"Media download failed with HTTP {response.status_code}",
+            request=response.request,
+            response=response,
+        )
+    if response.status_code != 200 or "Content-Range" in response.headers:
+        raise ValueError("Expected a complete media response")
+    return response.content
 
 
 # Shared wrappers stay registered while other threads may be creating their pools.

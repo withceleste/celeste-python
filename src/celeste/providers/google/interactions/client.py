@@ -3,10 +3,11 @@
 from collections.abc import AsyncGenerator
 from typing import Any, ClassVar
 
-from celeste.client import APIMixin
+from celeste.client import APIMixin, MediaResponse
 from celeste.core import UsageField
 from celeste.io import FinishReason
 
+from ..utils import build_media_response, get_media_adc
 from . import config
 
 
@@ -61,11 +62,12 @@ class GoogleInteractionsClient(APIMixin):
         endpoint: str | None = None,
         extra_headers: dict[str, str] | None = None,
         **parameters: Any,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | MediaResponse:
         """Make HTTP request to interactions endpoint."""
         if endpoint is None:
             endpoint = config.GoogleInteractionsEndpoint.CREATE_INTERACTION
 
+        adc = get_media_adc(self.auth, extra_headers)
         headers = await self._json_headers(extra_headers)
         response = await self.http_client.post(
             self._build_url(endpoint),
@@ -74,7 +76,7 @@ class GoogleInteractionsClient(APIMixin):
         )
         self._handle_error_response(response)
         data: dict[str, Any] = response.json()
-        return data
+        return build_media_response(data, response.request, adc)
 
     async def _make_stream_request(
         self,

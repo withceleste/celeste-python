@@ -41,28 +41,8 @@ class GoogleVeoVideosClient(GoogleVeoMixin, GoogleVideosClient):
             return VideoArtifact(
                 data=video_data["bytesBase64Encoded"], mime_type=mime_type
             )
-        return VideoArtifact(url=video_data.get("uri"))
-
-    async def download_content(self, artifact: VideoArtifact) -> VideoArtifact:
-        """Download video content from GCS URL.
-
-        Args:
-            artifact: VideoArtifact with URL or inline data to download.
-
-        Returns:
-            VideoArtifact with downloaded bytes data.
-        """
-        if artifact.data is not None:
-            return artifact
-
-        if artifact.url is None:
-            msg = "Artifact has no URL or data to download"
-            raise ValueError(msg)
-
-        video_bytes = await super().download_content(artifact.url)
         return VideoArtifact(
-            data=video_bytes,
-            mime_type=artifact.mime_type,
+            url=video_data.get("uri"), mime_type=video_data.get("mimeType")
         )
 
 

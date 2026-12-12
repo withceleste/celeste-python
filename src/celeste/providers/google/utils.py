@@ -7,43 +7,59 @@ import httpx
 
 from celeste.artifacts import Artifact
 from celeste.auth import Authentication
-from celeste.http import DEFAULT_TIMEOUT, HTTPClient
+from celeste.client import MediaResponse
+from celeste.core import Provider
+from celeste.credentials import credentials
 from celeste.utils import detect_mime_type
 
-from .auth import GoogleADC
+from .auth import API_KEY_HEADER, GEMINI_HOST, GoogleADC
 
 
-async def download_video(
-    http_client: HTTPClient,
-    auth: Authentication,
-    url: str,
-    extra_headers: dict[str, str] | None = None,
-    timeout: float = DEFAULT_TIMEOUT,
-) -> httpx.Response:
-    """Download video, authenticating only the matching Google origin on each hop."""
-    target = httpx.URL(
-        url.replace("gs://", "https://storage.googleapis.com/", 1)
-        if url.startswith("gs://")
-        else url
-    )
-    auth_host = (
-        "storage.googleapis.com"
-        if isinstance(auth, GoogleADC)
-        else "generativelanguage.googleapis.com"
-    )
-    for _ in range(21):
-        headers = {}
-        if (target.scheme, target.host, target.port) == ("https", auth_host, None):
-            headers = {**await auth.aget_headers(), **(extra_headers or {})}
-        response = await http_client.get(
-            str(target), headers=headers, timeout=timeout, follow_redirects=False
+def get_media_adc(
+    auth: Authentication, extra_headers: dict[str, str] | None
+) -> GoogleADC | None:
+    """Keep the refreshable identity only when the request uses its own ADC headers."""
+    if not isinstance(auth, GoogleADC):
+        return None
+    if any(
+        key.lower() in {"authorization", "x-goog-user-project"}
+        for key in extra_headers or {}
+    ):
+        return None
+    return auth
+
+
+def build_media_response(
+    data: dict[str, Any],
+    request: httpx.Request,
+    adc: GoogleADC | None,
+) -> dict[str, Any] | MediaResponse:
+    """Capture a single effective Google identity from the outgoing request."""
+    source = request.url
+    if source.scheme != "https" or source.port is not None or source.userinfo:
+        return data
+
+    keys = request.headers.get_list(API_KEY_HEADER)
+    if keys:
+        if (
+            source.host != GEMINI_HOST
+            or len(keys) != 1
+            or not keys[0].strip()
+            or "authorization" in request.headers
+        ):
+            return data
+        # Snapshot the sent key, including a per-call override, before the client changes.
+        return MediaResponse(
+            data, credentials.get_auth(Provider.GOOGLE, override_key=keys[0])
         )
-        if response.next_request is None:
-            return response
-        target = response.next_request.url
-    raise httpx.TooManyRedirects(
-        "Exceeded maximum allowed redirects.", request=response.request
-    )
+
+    if (
+        adc is not None
+        and source.host in {GEMINI_HOST, httpx.URL(adc.get_vertex_base_url()).host}
+        and "authorization" in request.headers
+    ):
+        return MediaResponse(data, adc)
+    return data
 
 
 def build_media_part(artifact: Artifact) -> dict[str, Any]:
