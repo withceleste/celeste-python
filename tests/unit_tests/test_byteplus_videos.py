@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from celeste import Modality, create_client
+from celeste.artifacts import VideoArtifact
 from celeste.auth import NoAuth
 from celeste.modalities.videos import VideosClient
 from celeste.providers.byteplus.videos import config
@@ -46,7 +47,7 @@ async def test_polling_stops_on_unsuccessful_task(
     client = _client(monkeypatch, response)
 
     with pytest.raises(ValueError, match=f"^BytePlus task cgt-123 {message}$"):
-        await client._make_request({})
+        await client.generate("A rolling wave")
 
 
 async def test_polling_continues_until_success(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -56,4 +57,6 @@ async def test_polling_continues_until_success(monkeypatch: pytest.MonkeyPatch) 
     }
     client = _client(monkeypatch, {"status": "queued"}, {"status": "running"}, result)
 
-    assert await client._make_request({}) == result
+    output = await client.generate("A rolling wave")
+    assert isinstance(output.content, VideoArtifact)
+    assert output.content.url == "https://example.com/v.mp4"
