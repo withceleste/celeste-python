@@ -1,5 +1,8 @@
 """Streaming requests and raw responses preserve complete billing usage."""
 
+from typing import Any
+
+import pytest
 from pydantic import SecretStr
 
 from celeste.auth import AuthHeader
@@ -9,6 +12,7 @@ from celeste.modalities.text.protocols.chatcompletions import ChatCompletionsTex
 from celeste.modalities.text.protocols.openresponses import OpenResponsesTextStream
 from celeste.modalities.text.providers.anthropic.client import AnthropicTextStream
 from celeste.modalities.text.providers.groq.client import GroqTextClient
+from celeste.modalities.text.providers.openai.client import OpenAITextStream
 from celeste.models import Model
 from tests.unit_tests.conftest import async_iter
 
@@ -129,3 +133,64 @@ async def test_chatcompletions_stream_keeps_terminal_usage_event() -> None:
     # Typed usage unchanged for single-terminal-event protocols.
     assert stream.output.usage.input_tokens == 50
     assert stream.output.usage.output_tokens == 10
+
+
+@pytest.mark.parametrize("terminal", [{}, {"output": []}])
+async def test_openai_stream_recovers_only_hosted_tool_markers(
+    terminal: dict[str, Any],
+) -> None:
+    search = {
+        "type": "web_search_call",
+        "status": "completed",
+        "id": "ws_01",
+        "action": {"query": "private query"},
+    }
+    call = {
+        "type": "function_call",
+        "call_id": "call_01",
+        "name": "lookup",
+        "arguments": '{"key":"private"}',
+    }
+    response = {
+        "id": "resp_01",
+        "model": "gpt-4o-mini",
+        "status": "completed",
+        "usage": {"input_tokens": 70, "output_tokens": 15},
+        **terminal,
+    }
+    done = {"type": "response.output_item.done", "output_index": 0, "item": search}
+    events = [
+        done,
+        done,
+        {"type": "response.output_item.done", "output_index": 1, "item": call},
+        {"type": "response.completed", "response": response},
+    ]
+    stream = OpenAITextStream(async_iter(events))
+    async for _ in stream:
+        pass
+
+    output = stream.output
+    assert output.metadata["raw_response"] == {
+        **response,
+        "output": [{"type": "web_search_call", "status": "completed"}],
+    }
+    assert response.get("output") == terminal.get("output")
+    assert output.metadata["response_model"] == response["model"]
+    assert output.usage.input_tokens == 70
+    assert output.usage.output_tokens == 15
+    assert output.signature == [search, call]
+    assert output.tool_calls[0].arguments == {"key": "private"}
+
+
+async def test_openai_stream_preserves_populated_terminal_output() -> None:
+    search = {"type": "web_search_call", "status": "completed", "id": "ws_01"}
+    response = {"status": "completed", "output": [search]}
+    events = [
+        {"type": "response.output_item.done", "output_index": 0, "item": search},
+        {"type": "response.completed", "response": response},
+    ]
+    stream = OpenAITextStream(async_iter(events))
+    async for _ in stream:
+        pass
+
+    assert stream.output.metadata["raw_response"] == response
