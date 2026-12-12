@@ -1,14 +1,21 @@
+import pytest
+
 from celeste import Modality, Provider, create_client
 from celeste.artifacts import ImageArtifact
 from celeste.modalities.images import ImageChunk
 
 
-async def test_stream_edit(square_image: ImageArtifact) -> None:
-    client = create_client(
-        modality=Modality.IMAGES,
-        provider=Provider.OPENAI,
-        model="gpt-image-1-mini",
-    )
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [
+        (Provider.OPENAI, "gpt-image-1-mini"),
+        (Provider.BYTEPLUS, "seedream-4-0-250828"),
+    ],
+)
+async def test_stream_edit(
+    provider: Provider, model: str, square_image: ImageArtifact
+) -> None:
+    client = create_client(modality=Modality.IMAGES, provider=provider, model=model)
 
     chunks = [
         chunk
