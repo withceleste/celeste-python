@@ -3,6 +3,7 @@
 from celeste.parameters import ParameterMapper
 from celeste.providers.elevenlabs.speech_to_text.parameters import (
     LanguageCodeMapper as _SpeechToTextLanguageCodeMapper,
+    TemperatureMapper as _SpeechToTextTemperatureMapper,
 )
 from celeste.providers.elevenlabs.text_to_speech.parameters import (
     LanguageCodeMapper as _TextToSpeechLanguageCodeMapper,
@@ -45,6 +46,12 @@ class SpeechToTextLanguageCodeMapper(_SpeechToTextLanguageCodeMapper):
     name = AudioParameter.LANGUAGE
 
 
+class SpeechToTextTemperatureMapper(_SpeechToTextTemperatureMapper):
+    """Map temperature to ElevenLabs STT temperature parameter."""
+
+    name = AudioParameter.TEMPERATURE
+
+
 ELEVENLABS_TEXT_TO_SPEECH_PARAMETER_MAPPERS: list[ParameterMapper[AudioContent]] = [
     VoiceMapper(),
     SpeedMapper(),
@@ -54,6 +61,7 @@ ELEVENLABS_TEXT_TO_SPEECH_PARAMETER_MAPPERS: list[ParameterMapper[AudioContent]]
 
 ELEVENLABS_SPEECH_TO_TEXT_PARAMETER_MAPPERS: list[ParameterMapper[AudioContent]] = [
     SpeechToTextLanguageCodeMapper(),
+    SpeechToTextTemperatureMapper(),
 ]
 
 __all__ = [

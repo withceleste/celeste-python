@@ -9,6 +9,13 @@ class LanguageCodeMapper[Content](FieldMapper[Content]):
     field = "language_code"
 
 
+class TemperatureMapper[Content](FieldMapper[Content]):
+    """Map temperature to ElevenLabs transcription temperature field."""
+
+    field = "temperature"
+
+
 __all__ = [
     "LanguageCodeMapper",
+    "TemperatureMapper",
 ]

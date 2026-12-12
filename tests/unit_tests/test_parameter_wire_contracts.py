@@ -348,6 +348,7 @@ SCALAR_PARAMETER_CASES = [
     (AUDIO_OPENAI, AP.PROMPT, "Celeste", ("prompt",), "Celeste"),
     (AUDIO_OPENAI, AP.TEMPERATURE, 0.0, ("temperature",), 0.0),
     (AUDIO_ELEVENLABS_STT, AP.LANGUAGE, "en", ("language_code",), "en"),
+    (AUDIO_ELEVENLABS_STT, AP.TEMPERATURE, 0.0, ("temperature",), 0.0),
     (AUDIO_MISTRAL, AP.LANGUAGE, "en", ("language",), "en"),
     (AUDIO_MISTRAL, AP.TEMPERATURE, 0.0, ("temperature",), 0.0),
     (XAI, V.FIRST_FRAME, IMAGE, ("image", "url"), IMAGE.url),

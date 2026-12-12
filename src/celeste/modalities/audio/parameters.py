@@ -42,7 +42,7 @@ class AudioParameters(Parameters, total=False):
     ]
     temperature: Annotated[
         float,
-        Field(description="Sampling temperature for transcription (0-1)."),
+        Field(description="Sampling temperature for transcription."),
     ]
 
 
