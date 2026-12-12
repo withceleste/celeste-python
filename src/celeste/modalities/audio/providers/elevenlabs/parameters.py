@@ -40,13 +40,13 @@ class TextToSpeechLanguageCodeMapper(_TextToSpeechLanguageCodeMapper):
     name = AudioParameter.LANGUAGE
 
 
-class SpeechToTextLanguageCodeMapper(_SpeechToTextLanguageCodeMapper):
+class SpeechToTextLanguageCodeMapper(_SpeechToTextLanguageCodeMapper[AudioContent]):
     """Map language to ElevenLabs STT language_code parameter."""
 
     name = AudioParameter.LANGUAGE
 
 
-class SpeechToTextTemperatureMapper(_SpeechToTextTemperatureMapper):
+class SpeechToTextTemperatureMapper(_SpeechToTextTemperatureMapper[AudioContent]):
     """Map temperature to ElevenLabs STT temperature parameter."""
 
     name = AudioParameter.TEMPERATURE
