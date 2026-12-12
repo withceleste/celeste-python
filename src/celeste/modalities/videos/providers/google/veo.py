@@ -5,7 +5,6 @@ from typing import Any
 from celeste.artifacts import VideoArtifact
 from celeste.mime_types import VideoMimeType
 from celeste.parameters import ParameterMapper
-from celeste.providers.google.utils import bind_download
 from celeste.providers.google.veo import config
 from celeste.providers.google.veo.client import GoogleVeoClient as GoogleVeoMixin
 from celeste.types import VideoContent
@@ -42,10 +41,9 @@ class GoogleVeoVideosClient(GoogleVeoMixin, GoogleVideosClient):
             return VideoArtifact(
                 data=video_data["bytesBase64Encoded"], mime_type=mime_type
             )
-        artifact = VideoArtifact(
+        return VideoArtifact(
             url=video_data.get("uri"), mime_type=video_data.get("mimeType")
         )
-        return bind_download(artifact, response_data)
 
 
 __all__ = ["GoogleVeoVideosClient"]

@@ -100,7 +100,7 @@ async def test_download_rejects_missing_content_and_conflicting_credentials(
     tmp_path: Path,
 ) -> None:
     with pytest.raises(ValueError, match="no data"):
-        await Artifact().download()
+        await Artifact(path=" ", url="\t").download()
     empty = tmp_path / "empty"
     empty.touch()
     with pytest.raises(ValueError, match="empty"):

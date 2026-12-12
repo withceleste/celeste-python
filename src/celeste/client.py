@@ -12,6 +12,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from celeste import telemetry
+from celeste.artifacts import Artifact
 from celeste.auth import Authentication
 from celeste.core import Modality, Protocol, Provider
 from celeste.exceptions import (
@@ -28,6 +29,14 @@ from celeste.parameters import ParameterMapper, Parameters
 from celeste.streaming import Stream, enrich_stream_errors
 from celeste.tools import ToolCall, validate_tool_calls
 from celeste.types import RawUsage
+
+
+class MediaResponse:
+    """Keep request-specific download access separate from the provider payload."""
+
+    def __init__(self, data: dict[str, Any], download_auth: Authentication) -> None:
+        self.data = data
+        self.download_auth = download_auth
 
 
 class APIMixin(ABC):
@@ -182,7 +191,7 @@ class ModalityClient[
 
     Hook contract — everything _predict() / _stream() invoke on self:
     - unary: parameter_mappers, _validate_artifacts, _init_request,
-      _build_request, _make_request, _parse_content, _transform_output,
+      _build_request, _make_request, _parse_response, _parse_content, _transform_output,
       _parse_tool_calls, _parse_reasoning, _parse_grounding, _parse_container,
       _parse_usage, _parse_finish_reason, _build_metadata
     - streaming: parameter_mappers, _validate_artifacts, _init_request,
@@ -259,13 +268,13 @@ class ModalityClient[
             request_body = self._build_request(
                 inputs, extra_body=extra_body, **parameters
             )
-            response_data = await self._make_request(
+            response = await self._make_request(
                 request_body,
                 endpoint=endpoint,
                 extra_headers=extra_headers,
                 **parameters,
             )
-            content = self._parse_content(response_data)
+            response_data, content = self._parse_response(response)
             content = self._transform_output(content, **parameters)
             tool_calls = validate_tool_calls(
                 self._parse_tool_calls(response_data),
@@ -387,6 +396,20 @@ class ModalityClient[
         """Provider-specific parameter mappers."""
         ...
 
+    def _parse_response(
+        self, response: dict[str, Any] | MediaResponse
+    ) -> tuple[dict[str, Any], Content]:
+        """Parse plain response data and bind access to any returned media."""
+        if not isinstance(response, MediaResponse):
+            return response, self._parse_content(response)
+
+        content = self._parse_content(response.data)
+        items = content if isinstance(content, list) else [content]
+        for item in items:
+            if isinstance(item, Artifact):
+                item._bind_download(response.download_auth)
+        return response.data, content
+
     @abstractmethod
     def _parse_content(
         self,
@@ -429,8 +452,8 @@ class ModalityClient[
         endpoint: str | None = None,
         extra_headers: dict[str, str] | None = None,
         **parameters: Unpack[Params],  # type: ignore[misc]
-    ) -> dict[str, Any]:
-        """Make HTTP request(s) and return response data."""
+    ) -> dict[str, Any] | MediaResponse:
+        """Return provider data, optionally paired with media download access."""
         ...
 
     async def _make_stream_request(

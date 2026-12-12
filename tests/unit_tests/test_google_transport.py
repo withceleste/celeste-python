@@ -127,6 +127,25 @@ async def test_generated_video_uses_the_key_sent_for_each_request() -> None:
         assert downloaded == ["namespace", "original", "override"]
 
 
+async def test_copying_the_response_payload_keeps_download_access() -> None:
+    client = create_client(Modality.VIDEOS, model=_OMNI, api_key="original")
+    parse = client._parse_content
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return _media({"type": "video", "uri": _GOOGLE_FILE})
+        if request.headers.get("x-goog-api-key") != "original":
+            return httpx.Response(403)
+        return httpx.Response(200, content=b"video")
+
+    async with _mock_http(handle):
+        with patch.object(
+            type(client), "_parse_content", side_effect=lambda data: parse(dict(data))
+        ):
+            result = await client.generate("wave")
+        assert (await result.content.download()).data == b"video"
+
+
 async def test_private_artifact_only_reuses_auth_for_its_original_url() -> None:
     client = create_client(Modality.VIDEOS, model=_OMNI, api_key="generation-secret")
     keys: list[str | None] = []
@@ -337,17 +356,28 @@ async def test_overridden_adc_headers_do_not_grant_storage_access() -> None:
                 await output.content.download()
 
 
-async def test_storage_object_names_keep_escaped_path_separators() -> None:
+async def test_storage_download_can_use_separate_credentials_for_the_exact_object() -> (
+    None
+):
     def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            assert request.headers["x-goog-api-key"] == "generation"
+            return _media({"type": "video", "uri": "gs://bucket/%2F?generation=123"})
         assert request.url.raw_path == b"/bucket/%2F?generation=123"
+        assert "x-goog-api-key" not in request.headers
+        assert request.headers["authorization"] == "Bearer storage"
         return httpx.Response(200, content=b"video")
 
     async with _mock_http(handle):
+        response = await celeste.videos.generate(
+            "wave", model=_OMNI, api_key="generation"
+        )
+        with pytest.raises(ValueError, match="GoogleADC"):
+            await response.content.download()
         with patch.object(
-            GoogleADC, "get_headers", return_value={"Authorization": "Bearer test"}
+            GoogleADC, "get_headers", return_value={"Authorization": "Bearer storage"}
         ):
-            artifact = VideoArtifact(url="gs://bucket/%2F?generation=123")
-            assert (await artifact.download(auth=GoogleADC())).data == b"video"
+            assert (await response.content.download(auth=GoogleADC())).data == b"video"
 
 
 @pytest.mark.parametrize(

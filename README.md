@@ -209,11 +209,12 @@ In synchronous code, use `response.content.sync.download()`. For a list of image
 download each image you need. Existing bytes take priority over a local path,
 then a URL. `get_bytes()` and `get_base64()` only read local content.
 
-Private Google media can reuse the generation credentials while the artifact
-is in memory. JSON and pickle omit this access. For a restored private URL,
-use `await artifact.download(auth=client.auth)` or
-`await artifact.download(api_key=key)`. Download before serializing to keep
-the bytes instead. Treat signed URLs as sensitive even after serialization.
+Private Google media can reuse the generation credentials for the original URL
+while the artifact is in memory. Public and signed URLs need no credentials.
+For a private URL restored from JSON or pickle, pass either
+`await artifact.download(auth=client.auth)` or `await artifact.download(api_key=key)`.
+Cloud Storage URIs (`gs://`) require Google ADC. Download before serializing to
+keep the bytes. Signed URLs remain sensitive after serialization.
 
 ---
 ## 🪶 Install

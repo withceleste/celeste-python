@@ -10,7 +10,7 @@ from celeste.providers.google.interactions import config
 from celeste.providers.google.interactions.client import (
     GoogleInteractionsClient as GoogleInteractionsMixin,
 )
-from celeste.providers.google.utils import bind_download, build_content_part
+from celeste.providers.google.utils import build_content_part
 from celeste.types import ImageContent
 
 from ...io import ImageInput
@@ -79,8 +79,9 @@ class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient
                         ImageArtifact(data=part["data"], mime_type=mime_type)
                     )
                 elif part.get("uri"):
-                    artifact = ImageArtifact(url=part["uri"], mime_type=mime_type)
-                    artifacts.append(bind_download(artifact, response_data))
+                    artifacts.append(
+                        ImageArtifact(url=part["uri"], mime_type=mime_type)
+                    )
 
         if not artifacts:
             return ImageArtifact()

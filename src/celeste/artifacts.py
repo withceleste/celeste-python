@@ -4,6 +4,7 @@ import asyncio
 import base64
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Self
 
 import httpx
@@ -26,6 +27,7 @@ from celeste.mime_types import (
     MimeType,
     VideoMimeType,
 )
+from celeste.providers import resolve_download
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,9 +107,19 @@ class Artifact(BaseModel):
         """Get base64-encoded string of the content."""
         return base64.b64encode(self.get_bytes()).decode("utf-8")
 
-    def _bind_download(self, read: Callable[[], Awaitable[bytes]]) -> None:
-        """Associate a provider reader with this exact URL."""
-        self._download = _Download(self.url, read)
+    def _bind_download(self, auth: Authentication) -> None:
+        """Bind the generation credentials only if this exact URL accepts them."""
+        if not self.url:
+            return
+        try:
+            target, access = resolve_download(self.url, auth=auth)
+        except (ValueError, httpx.InvalidURL):
+            # The caller can still supply different credentials at download time.
+            return
+        if access is not None:
+            self._download = _Download(
+                self.url, partial(download_bytes, target, auth=access)
+            )
 
     async def _download_url(
         self, url: str, *, api_key: str | SecretStr | None, auth: Authentication | None
@@ -120,11 +132,7 @@ class Artifact(BaseModel):
             and self._download.read
         ):
             return await self._download.read()
-        target = httpx.URL(url)
-        if api_key is not None or auth is not None or target.scheme == "gs":
-            from celeste.providers.google.utils import prepare_download
-
-            target, auth = prepare_download(target, api_key=api_key, auth=auth)
+        target, auth = resolve_download(url, api_key=api_key, auth=auth)
         return await download_bytes(target, auth=auth)
 
     async def download(
@@ -135,17 +143,19 @@ class Artifact(BaseModel):
     ) -> Self:
         """Return a copy with the content in memory, preferring local data and paths.
 
-        Generated media can reuse its original access while in memory. For a
-        restored private URL, supply api_key or auth explicitly for this call.
+        Existing bytes take priority over a path, then a URL. The original
+        artifact is unchanged. Generated media can reuse its original access
+        while in memory. For a restored private URL, pass either api_key or
+        auth for this call. Public and signed URLs need neither.
         """
         if api_key is not None and auth is not None:
             raise ValueError("Provide either api_key or auth, not both")
 
         if self.data:
             content = self.data
-        elif self.path:
+        elif self.path and self.path.strip():
             content = await asyncio.to_thread(self.get_bytes)
-        elif self.url:
+        elif self.url and self.url.strip():
             content = await self._download_url(self.url, api_key=api_key, auth=auth)
         else:
             raise ValueError("Artifact has no data, path or URL")

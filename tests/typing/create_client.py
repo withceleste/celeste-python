@@ -75,6 +75,9 @@ async def check_transcription(audio: AudioArtifact) -> None:
 async def check_artifact_downloads(
     audio: AudioArtifact, image: ImageArtifact, document: DocumentArtifact
 ) -> None:
+    video = await celeste.videos.generate("a wave", model="gemini-omni-1.2-flash")
+    assert_type(await video.content.download(), VideoArtifact)
+    assert_type(video.content.sync.download(), VideoArtifact)
     assert_type(await audio.download(), AudioArtifact)
     assert_type(audio.sync.download(), AudioArtifact)
     assert_type(await image.download(), ImageArtifact)

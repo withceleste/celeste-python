@@ -101,12 +101,12 @@ class AudioClient(
             request_body = self._build_request(
                 inputs, extra_body=extra_body, **build_params
             )
-            response_data = await self._make_request(
+            response = await self._make_request(
                 request_body,
                 endpoint=self._transcribe_endpoint,
                 extra_headers=extra_headers,
             )
-            content = self._parse_content(response_data)
+            response_data, content = self._parse_response(response)
             content = self._transform_output(content, **build_params)
             raw_usage = self._parse_usage(response_data)
             finish = self._parse_finish_reason(response_data)

@@ -9,7 +9,7 @@ from celeste.providers.google.interactions import config
 from celeste.providers.google.interactions.client import (
     GoogleInteractionsClient as GoogleInteractionsMixin,
 )
-from celeste.providers.google.utils import bind_download, build_content_part
+from celeste.providers.google.utils import build_content_part
 from celeste.types import VideoContent
 
 from ...io import VideoInput
@@ -56,8 +56,7 @@ class GoogleInteractionsVideosClient(GoogleInteractionsMixin, GoogleVideosClient
                 if part.get("data"):
                     return VideoArtifact(data=part["data"], mime_type=mime_type)
                 if part.get("uri"):
-                    artifact = VideoArtifact(url=part["uri"], mime_type=mime_type)
-                    return bind_download(artifact, response_data)
+                    return VideoArtifact(url=part["uri"], mime_type=mime_type)
         msg = "No video content in response"
         raise ValueError(msg)
 

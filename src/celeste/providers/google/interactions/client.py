@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator
 from typing import Any, ClassVar
 
-from celeste.client import APIMixin
+from celeste.client import APIMixin, MediaResponse
 from celeste.core import UsageField
 from celeste.io import FinishReason
 
@@ -62,7 +62,7 @@ class GoogleInteractionsClient(APIMixin):
         endpoint: str | None = None,
         extra_headers: dict[str, str] | None = None,
         **parameters: Any,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | MediaResponse:
         """Make HTTP request to interactions endpoint."""
         if endpoint is None:
             endpoint = config.GoogleInteractionsEndpoint.CREATE_INTERACTION
@@ -76,14 +76,7 @@ class GoogleInteractionsClient(APIMixin):
         )
         self._handle_error_response(response)
         data: dict[str, Any] = response.json()
-        if any(
-            part.get("uri")
-            for step in data.get("steps", [])
-            if step.get("type") == "model_output"
-            for part in step.get("content", [])
-        ):
-            return build_media_response(data, response.request, adc)
-        return data
+        return build_media_response(data, response.request, adc)
 
     async def _make_stream_request(
         self,

@@ -1,16 +1,22 @@
-"""Google Cloud authentication using ADC."""
+"""Google Cloud credentials and media authentication."""
 
 import asyncio
 from threading import Lock
 from typing import Any, ClassVar
 
-from pydantic import ConfigDict, PrivateAttr
+import httpx
+from pydantic import ConfigDict, PrivateAttr, SecretStr
 
-from celeste.auth import Authentication
+from celeste.auth import Authentication, AuthHeader
+from celeste.core import Provider
+from celeste.credentials import credentials
 from celeste.exceptions import MissingDependencyError
 
 VERTEX_BASE_URL = "https://{location}-aiplatform.googleapis.com"
 VERTEX_GLOBAL_BASE_URL = "https://aiplatform.googleapis.com"
+GEMINI_HOST = "generativelanguage.googleapis.com"
+_STORAGE_HOST = "storage.googleapis.com"
+API_KEY_HEADER = "x-goog-api-key"
 
 
 class GoogleADC(Authentication):
@@ -106,6 +112,47 @@ class GoogleADC(Authentication):
                 project_id=project_id, location=self.location
             )
         return f"{base_url}{endpoint}"
+
+
+def _storage_url(url: httpx.URL) -> httpx.URL:
+    """Convert a bucket and object name without decoding the object path."""
+    object_name = url.raw_path.partition(b"?")[0].removeprefix(b"/")
+    if (
+        url.userinfo
+        or url.port is not None
+        or not url.host
+        or url.host in {".", ".."}
+        or b"%" in url.raw_host
+        or not object_name
+    ):
+        raise ValueError("Expected gs://bucket/object")
+    return httpx.URL(
+        scheme="https", host=_STORAGE_HOST, raw_path=b"/" + url.raw_host + url.raw_path
+    )
+
+
+def resolve_media_download(
+    url: httpx.URL,
+    *,
+    api_key: str | SecretStr | None,
+    auth: Authentication | None,
+) -> tuple[httpx.URL, Authentication] | None:
+    """Match explicit credentials to a Google origin without consulting ambient keys."""
+    if url.scheme == "gs":
+        url = _storage_url(url)
+    if url.scheme != "https" or url.port is not None or url.userinfo:
+        return None
+    if url.host == _STORAGE_HOST:
+        if not isinstance(auth, GoogleADC):
+            raise ValueError("Google Cloud Storage downloads require GoogleADC")
+        return url, auth
+    if url.host != GEMINI_HOST:
+        return None
+    if api_key is not None:
+        auth = credentials.get_auth(Provider.GOOGLE, override_key=api_key)
+    if not isinstance(auth, AuthHeader) or auth.header.lower() != API_KEY_HEADER:
+        raise ValueError("Google media downloads require a Google API key")
+    return url, auth
 
 
 __all__ = ["GoogleADC"]

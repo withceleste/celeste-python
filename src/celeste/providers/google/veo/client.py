@@ -4,7 +4,7 @@ import asyncio
 import logging
 from typing import Any, ClassVar
 
-from celeste.client import APIMixin
+from celeste.client import APIMixin, MediaResponse
 from celeste.io import FinishReason
 
 from ..auth import GoogleADC
@@ -88,7 +88,7 @@ class GoogleVeoClient(APIMixin):
         endpoint: str | None = None,
         extra_headers: dict[str, str] | None = None,
         **parameters: Any,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | MediaResponse:
         """Make HTTP request with async polling for Veo video generation."""
         if endpoint is None:
             endpoint = config.GoogleVeoEndpoint.CREATE_VIDEO
