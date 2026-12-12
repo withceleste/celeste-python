@@ -19,6 +19,7 @@ class GoogleGenerateContentStream:
     """
 
     _error_type_fields: ClassVar[tuple[str, ...]] = ("status", "code")
+    _response_model_key: ClassVar[str] = GoogleGenerateContentClient._response_model_key
     _content_parts: list[dict[str, Any]]
     _grounding_part_fragments: list[list[dict[str, Any]]]
     _grounding_metadata: list[dict[str, Any]]

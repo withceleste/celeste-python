@@ -69,6 +69,7 @@ class APIMixin(ABC):
     _default_base_url: ClassVar[str]
     _content_fields: ClassVar[set[str]] = set()
     _usage_key: ClassVar[str] = "usage"
+    _response_model_key: ClassVar[str] = "model"
 
     @property
     @abstractmethod
@@ -490,10 +491,8 @@ class ModalityClient[
             "modality": self.modality,
             "raw_response": response_data,
         }
-        if (
-            isinstance(response_model := response_data.get("model"), str)
-            and response_model
-        ):
+        response_model = response_data.get(self._response_model_key)
+        if isinstance(response_model, str) and response_model:
             metadata["response_model"] = response_model
         if self.provider is not None:
             metadata["provider"] = self.provider
