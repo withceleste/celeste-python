@@ -3,8 +3,6 @@
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
-from celeste.core import UsageField
-from celeste.mime_types import ImageMimeType
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.interactions import config
 from celeste.providers.google.interactions.client import (
@@ -42,21 +40,6 @@ class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient
             "response_format": {"type": "image"},
         }
 
-    def _parse_usage(
-        self, response_data: dict[str, Any]
-    ) -> dict[str, int | float | None]:
-        """Parse usage from response."""
-        usage = super()._parse_usage(response_data)
-        steps = response_data.get("steps", [])
-        num_images = sum(
-            1
-            for step in steps
-            if step.get("type") == "model_output"
-            for part in step.get("content", [])
-            if part.get("type") == "image"
-        )
-        return {**usage, UsageField.NUM_IMAGES: num_images}
-
     def _parse_content(
         self,
         response_data: dict[str, Any],
@@ -64,30 +47,21 @@ class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient
         """Parse image artifacts from the model_output step."""
         steps = super()._parse_content(response_data)
         artifacts: list[ImageArtifact] = []
-
         for step in steps:
             if step.get("type") != "model_output":
                 continue
-            for part in step.get("content", []):
-                if part.get("type") != "image" or not (
-                    part.get("data") or part.get("uri")
-                ):
+            for part in step.get("content") or []:
+                if part.get("type") != "image":
                     continue
-                mime_type = ImageMimeType(part.get("mime_type", "image/png"))
-                if part.get("data"):
-                    artifacts.append(
-                        ImageArtifact(data=part["data"], mime_type=mime_type)
-                    )
-                elif part.get("uri"):
-                    artifacts.append(
-                        ImageArtifact(url=part["uri"], mime_type=mime_type)
-                    )
+                artifact = ImageArtifact(
+                    data=part.get("data"),
+                    url=part.get("uri"),
+                    mime_type=part.get("mime_type"),
+                )
+                if artifact.has_content:
+                    artifacts.append(artifact)
 
-        if not artifacts:
-            return ImageArtifact()
-        if len(artifacts) == 1:
-            return artifacts[0]
-        return artifacts
+        return artifacts[0] if len(artifacts) == 1 else artifacts
 
 
 __all__ = ["GoogleInteractionsImagesClient"]

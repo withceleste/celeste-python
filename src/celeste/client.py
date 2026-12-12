@@ -193,7 +193,7 @@ class ModalityClient[
     - unary: parameter_mappers, _validate_artifacts, _init_request,
       _build_request, _make_request, _parse_response, _parse_content, _transform_output,
       _parse_tool_calls, _parse_reasoning, _parse_grounding, _parse_container,
-      _parse_usage, _parse_finish_reason, _build_metadata
+      _get_usage, _parse_usage, _parse_finish_reason, _build_metadata
     - streaming: parameter_mappers, _validate_artifacts, _init_request,
       _build_request, _make_stream_request, _handle_error_response,
       _transform_output, and _stream_class via the modality stream namespaces
@@ -294,7 +294,7 @@ class ModalityClient[
                 kwargs["container"] = container
             output = self._output_class()(
                 content=content,
-                usage=self._get_usage(response_data),
+                usage=self._get_usage(response_data, content),
                 finish_reason=self._get_finish_reason(response_data),
                 metadata=self._build_metadata(response_data),
                 tool_calls=tool_calls,
@@ -424,8 +424,8 @@ class ModalityClient[
         """Parse finish reason from provider response."""
         return None
 
-    def _get_usage(self, response_data: dict[str, Any]) -> Usage:
-        """Get modality-typed usage from response."""
+    def _get_usage(self, response_data: dict[str, Any], content: Content) -> Usage:
+        """Build typed usage from provider metrics and, when needed, parsed content."""
         raw = self._parse_usage(response_data)
         return self._usage_class(**raw)
 

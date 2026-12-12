@@ -3,8 +3,6 @@
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
-from celeste.core import UsageField
-from celeste.mime_types import ImageMimeType
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.generate_content import config
 from celeste.providers.google.generate_content.client import (
@@ -45,20 +43,6 @@ class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
             },
         }
 
-    def _parse_usage(
-        self, response_data: dict[str, Any]
-    ) -> dict[str, int | float | None]:
-        """Parse usage from response."""
-        usage = super()._parse_usage(response_data)
-        candidates = response_data.get("candidates", [])
-        num_images = sum(
-            1
-            for candidate in candidates
-            for part in candidate.get("content", {}).get("parts", [])
-            if not part.get("thought") and part.get("inlineData", {}).get("data")
-        )
-        return {**usage, UsageField.NUM_IMAGES: num_images}
-
     def _parse_content(
         self,
         response_data: dict[str, Any],
@@ -66,25 +50,20 @@ class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
         """Parse image artifacts from Gemini candidates."""
         candidates = super()._parse_content(response_data)
         artifacts: list[ImageArtifact] = []
-
         for candidate in candidates:
-            content = candidate.get("content", {})
-            parts = content.get("parts", [])
-            for part in parts:
-                if part.get("thought"):
+            content = candidate.get("content") or {}
+            for part in content.get("parts") or []:
+                inline_data = part.get("inlineData")
+                if part.get("thought") or not inline_data:
                     continue
-                inline_data = part.get("inlineData", {})
-                base64_data = inline_data.get("data")
-                if not base64_data:
-                    continue
-                mime_type = ImageMimeType(inline_data.get("mimeType", "image/png"))
-                artifacts.append(ImageArtifact(data=base64_data, mime_type=mime_type))
+                artifact = ImageArtifact(
+                    data=inline_data.get("data"),
+                    mime_type=inline_data.get("mimeType"),
+                )
+                if artifact.has_content:
+                    artifacts.append(artifact)
 
-        if not artifacts:
-            return ImageArtifact()
-        if len(artifacts) == 1:
-            return artifacts[0]
-        return artifacts
+        return artifacts[0] if len(artifacts) == 1 else artifacts
 
     def _parse_finish_reason(self, response_data: dict[str, Any]) -> ImageFinishReason:
         """Parse finish reason from response."""
