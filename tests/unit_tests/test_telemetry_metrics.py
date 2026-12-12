@@ -1,5 +1,6 @@
 """Tests for GenAI metric histogram emission."""
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -7,8 +8,12 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 from celeste import telemetry
-from tests.unit_tests._telemetry_helpers import TelemetryStream, TelemetryUsage
-from tests.unit_tests.conftest import async_iter
+from tests.unit_tests._telemetry_helpers import (
+    TelemetryOutput,
+    TelemetryStream,
+    TelemetryUsage,
+)
+from tests.unit_tests.conftest import anthropic_test_client, async_iter
 
 
 @pytest.fixture
@@ -101,27 +106,80 @@ def test_record_operation_duration_with_optional_error_type(
     assert points[0].attributes.get("error.type") == expected_error_type
 
 
-async def test_streaming_records_duration_and_token_usage(
+@pytest.mark.parametrize("streaming", [False, True], ids=["unary", "streaming"])
+@pytest.mark.parametrize("response_model", ["served-model", "", None])
+async def test_duration_and_token_usage_include_only_reported_model(
     meter_setup: InMemoryMetricReader,
+    streaming: bool,
+    response_model: str | None,
 ) -> None:
-    """Natural exhaustion records both metrics with correct values."""
-    events = [
-        {"delta": "Hello"},
-        {"delta": " world", "usage": {"input_tokens": 12, "output_tokens": 34}},
-    ]
-    span = telemetry.tracer.start_span("test")
-    wrapped = telemetry.trace_stream(
-        TelemetryStream(async_iter(events)),
-        span,
-        metric_attributes={"gen_ai.request.model": "test-model"},
-    )
-
-    async for _ in wrapped:
-        pass
+    """Both histograms distinguish the requested and served models."""
+    client = anthropic_test_client()
+    metadata = {"model": client.model.id}
+    if response_model is not None:
+        metadata["response_model"] = response_model
+    usage = {"input_tokens": 12, "output_tokens": 34}
+    if streaming:
+        events = [{"delta": "Hello"}, {"delta": " world", "usage": usage}]
+        request = {"gen_ai.request.model": client.model.id}
+        async with telemetry.trace_stream(
+            TelemetryStream(async_iter(events), stream_metadata=metadata),
+            telemetry.tracer.start_span("test"),
+            metric_attributes=request,
+        ) as stream:
+            async for _ in stream:
+                pass
+        assert "gen_ai.response.model" not in request
+    else:
+        output = TelemetryOutput(
+            content="Hello world", usage=TelemetryUsage(**usage), metadata=metadata
+        )
+        with telemetry.gen_ai_span(
+            model=client.model,
+            provider=client.provider,
+            protocol=client.protocol,
+            modality=client.modality,
+        ) as (span, attributes):
+            telemetry.record_output(span, output, attributes)
 
     token_points = _collect_metric(meter_setup, "gen_ai.client.token.usage")
     duration_points = _collect_metric(meter_setup, "gen_ai.client.operation.duration")
-    assert len(token_points) == 2
+    assert {p.attributes["gen_ai.token.type"]: p.sum for p in token_points} == {
+        "input": 12,
+        "output": 34,
+    }
     assert len(duration_points) == 1
     assert duration_points[0].sum >= 0
-    assert "error.type" not in duration_points[0].attributes
+    for point in token_points + duration_points:
+        assert point.count == 1
+        assert "error.type" not in point.attributes
+        assert point.attributes["gen_ai.request.model"] == client.model.id
+        if response_model:
+            assert point.attributes["gen_ai.response.model"] == response_model
+        else:
+            assert "gen_ai.response.model" not in point.attributes
+
+
+@pytest.mark.parametrize("fail", [False, True], ids=["abandoned", "failed"])
+async def test_stream_without_output_records_only_duration(
+    meter_setup: InMemoryMetricReader, fail: bool
+) -> None:
+    async def events() -> AsyncIterator[dict[str, Any]]:
+        yield {"delta": "partial"}
+        raise RuntimeError("interrupted")
+
+    async with telemetry.trace_stream(
+        TelemetryStream(events()),
+        telemetry.tracer.start_span("test"),
+        metric_attributes={"gen_ai.request.model": "test-model"},
+    ) as stream:
+        await anext(stream)
+        if fail:
+            with pytest.raises(RuntimeError, match="interrupted"):
+                await anext(stream)
+
+    assert not _collect_metric(meter_setup, "gen_ai.client.token.usage")
+    (duration,) = _collect_metric(meter_setup, "gen_ai.client.operation.duration")
+    assert duration.count == 1
+    assert duration.attributes.get("error.type") == ("RuntimeError" if fail else None)
+    assert "gen_ai.response.model" not in duration.attributes

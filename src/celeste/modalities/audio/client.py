@@ -95,7 +95,7 @@ class AudioClient(
             provider=self.provider,
             protocol=self.protocol,
             modality=self.modality,
-        ) as (span, request_attrs):
+        ) as (span, metric_attrs):
             inputs, build_params = self._validate_artifacts(inputs, **build_params)
             telemetry.add_input_event(span, inputs)
             request_body = self._build_request(
@@ -118,7 +118,7 @@ class AudioClient(
                 ),
                 metadata=self._build_metadata(response_data),
             )
-            telemetry.record_output(span, output, request_attrs)
+            telemetry.record_output(span, output, metric_attrs)
             return output
 
     @property

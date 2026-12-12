@@ -262,7 +262,7 @@ class ModalityClient[
             provider=self.provider,
             protocol=self.protocol,
             modality=self.modality,
-        ) as (span, request_attrs):
+        ) as (span, metric_attrs):
             inputs, parameters = self._validate_artifacts(inputs, **parameters)
             telemetry.add_input_event(span, inputs)
             request_body = self._build_request(
@@ -300,7 +300,7 @@ class ModalityClient[
                 tool_calls=tool_calls,
                 **kwargs,
             )
-            telemetry.record_output(span, output, request_attrs)
+            telemetry.record_output(span, output, metric_attrs)
             return output
 
     def _parse_tool_calls(self, response_data: dict[str, Any]) -> list[ToolCall]:
