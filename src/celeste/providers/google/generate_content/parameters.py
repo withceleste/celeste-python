@@ -11,7 +11,7 @@ from celeste.parameters import FieldMapper, ParameterMapper
 from celeste.providers.google.utils import build_media_part
 from celeste.structured_outputs import parse_json_output
 from celeste.tools import Tool, WebSearch
-from celeste.types import OutputSchema, TextContent
+from celeste.types import ImageContent, OutputSchema, TextContent
 
 from .tools import TOOL_MAPPERS, WebSearchMapper
 
@@ -88,6 +88,43 @@ class ImageSizeMapper[Content](FieldMapper[Content]):
     """Map image_size to Google generationConfig.imageConfig.imageSize field."""
 
     field = "generationConfig.imageConfig.imageSize"
+
+
+class BackgroundMapper(ParameterMapper[ImageContent]):
+    """Map background to the GenerateContent imageConfig background enum."""
+
+    def map(
+        self, request: dict[str, Any], value: object, model: Model
+    ) -> dict[str, Any]:
+        """Set the background mode in uppercase."""
+        validated_value = self._validate_value(value, model)
+        if validated_value is None:
+            return request
+
+        image_config = request.setdefault("generationConfig", {}).setdefault(
+            "imageConfig", {}
+        )
+        image_config["background"] = validated_value.upper()
+        return request
+
+
+class ImageMimeTypeMapper(ParameterMapper[ImageContent]):
+    """Map output_format to GenerateContent imageOutputOptions.mimeType."""
+
+    def map(
+        self, request: dict[str, Any], value: object, model: Model
+    ) -> dict[str, Any]:
+        """Set the MIME type for generated images."""
+        validated_value = self._validate_value(value, model)
+        if validated_value is None:
+            return request
+
+        image_config = request.setdefault("generationConfig", {}).setdefault(
+            "imageConfig", {}
+        )
+        options = image_config.setdefault("imageOutputOptions", {})
+        options["mimeType"] = f"image/{validated_value}"
+        return request
 
 
 class GoogleSearchMapper[Content](ParameterMapper[Content]):
@@ -306,7 +343,9 @@ class ResponseJsonSchemaMapper(ParameterMapper[TextContent]):
 
 __all__ = [
     "AspectRatioMapper",
+    "BackgroundMapper",
     "GoogleSearchMapper",
+    "ImageMimeTypeMapper",
     "ImageSizeMapper",
     "MaxOutputTokensMapper",
     "MediaContentMapper",

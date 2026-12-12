@@ -218,6 +218,14 @@ SCALAR_PARAMETER_CASES = [
     ),
     (IMAGES_VERTEX, IP.ASPECT_RATIO, "16:9", (*IC, "aspectRatio"), "16:9"),
     (IMAGES_VERTEX, IP.QUALITY, "2K", (*IC, "imageSize"), "2K"),
+    (IMAGES_VERTEX, IP.BACKGROUND, "transparent", (*IC, "background"), "TRANSPARENT"),
+    (
+        IMAGES_VERTEX,
+        IP.OUTPUT_FORMAT,
+        "jpeg",
+        (*IC, "imageOutputOptions", "mimeType"),
+        ImageMimeType.JPEG,
+    ),
     (IMAGES_VERTEX, IP.GROUNDING, True, ("tools",), [{"google_search": {}}]),
     (IMAGES_VERTEX, IP.GROUNDING, False, (), {}),
     (
@@ -314,6 +322,20 @@ SCALAR_PARAMETER_CASES = [
         "2K",
         ("response_format", "image_size"),
         "2K",
+    ),
+    (
+        IMAGES_INTERACTIONS,
+        IP.BACKGROUND,
+        "transparent",
+        ("response_format", "background"),
+        "transparent",
+    ),
+    (
+        IMAGES_INTERACTIONS,
+        IP.OUTPUT_FORMAT,
+        "png",
+        ("response_format", "mime_type"),
+        ImageMimeType.PNG,
     ),
     (
         IMAGES_INTERACTIONS,
@@ -418,6 +440,18 @@ SCALAR_PARAMETER_CASES = [
 @pytest.mark.parametrize(
     ("mappers", "name", "value", "path", "expected", "model", "initial_request"),
     [(*case, MODEL, None) for case in SCALAR_PARAMETER_CASES]
+    + [
+        (
+            IMAGES_INTERACTIONS,
+            name,
+            value,
+            (),
+            ConstraintViolationError,
+            get_model("gemini-nano-banana-3", provider=Provider.GOOGLE),
+            None,
+        )
+        for name, value in [(IP.BACKGROUND, "white"), (IP.OUTPUT_FORMAT, "webp")]
+    ]
     + [
         (
             IMAGES_OPENAI,
@@ -596,6 +630,7 @@ def test_scalar_parameters_use_provider_wire_shape(
     [
         GOOGLE_VERTEX,
         IMAGES_VERTEX,
+        IMAGES_INTERACTIONS,
         IMAGES_OPENAI,
         IMAGES_BYTEPLUS,
         AUDIO_GOOGLE,
