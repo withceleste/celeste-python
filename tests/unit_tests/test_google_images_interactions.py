@@ -6,7 +6,7 @@ from pydantic import SecretStr
 from celeste import Model, create_client
 from celeste.artifacts import ImageArtifact
 from celeste.auth import AuthHeader
-from celeste.core import Modality, Operation, Provider
+from celeste.core import Modality, Operation, Provider, UsageField
 from celeste.mime_types import ImageMimeType
 from celeste.modalities.images.io import ImageInput
 from celeste.modalities.images.providers.google import GoogleImagesClient
@@ -166,3 +166,60 @@ def test_interactions_parse_content_extracts_image_from_model_output_step() -> N
     assert isinstance(artifact, ImageArtifact)
     assert artifact.data == b"abc"
     assert artifact.mime_type == ImageMimeType.PNG
+
+
+def test_interactions_counts_only_images_with_data_or_a_uri() -> None:
+    client = GoogleInteractionsImagesClient(
+        model=_model(), provider=Provider.GOOGLE, auth=_api_key_auth()
+    )
+    uri = "https://example.com/image.jpg"
+    response = {
+        "steps": [
+            {"type": "user_input", "content": [{"type": "image", "data": "YWJj"}]},
+            {
+                "type": "model_output",
+                "content": [
+                    {"type": "image"},
+                    {"type": "image", "data": "", "uri": " "},
+                    {"type": "image", "data": "YWJj", "uri": uri},
+                    {
+                        "type": "image",
+                        "data": " ",
+                        "uri": uri,
+                        "mime_type": "image/jpeg",
+                    },
+                ],
+            },
+        ],
+    }
+
+    assert client._parse_usage(response)[UsageField.NUM_IMAGES] == 2
+    assert client._parse_content(response) == [
+        ImageArtifact(data=b"abc", mime_type=ImageMimeType.PNG),
+        ImageArtifact(url=uri, mime_type=ImageMimeType.JPEG),
+    ]
+
+
+def test_vertex_counts_zero_images_for_empty_and_thought_only_candidates() -> None:
+    client = GoogleVertexImagesClient(
+        model=_model(), provider=Provider.GOOGLE, auth=GoogleADC(project_id="p")
+    )
+    response = {
+        "usageMetadata": {"promptTokenCount": 15, "totalTokenCount": 15},
+        "candidates": [
+            {"finishReason": "IMAGE_OTHER"},
+            {
+                "content": {
+                    "parts": [
+                        {"thought": True, "inlineData": {"data": "YWJj"}},
+                        {"inlineData": {"data": " "}},
+                    ]
+                }
+            },
+        ],
+    }
+
+    usage = client._parse_usage(response)
+    assert usage[UsageField.NUM_IMAGES] == 0
+    assert usage[UsageField.TOTAL_TOKENS] == 15
+    assert client._parse_content(response) == ImageArtifact()

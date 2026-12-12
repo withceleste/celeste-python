@@ -1,5 +1,6 @@
 """Google images client (Interactions API — default path)."""
 
+from collections.abc import Iterator
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
@@ -11,11 +12,26 @@ from celeste.providers.google.interactions.client import (
     GoogleInteractionsClient as GoogleInteractionsMixin,
 )
 from celeste.providers.google.utils import build_content_part
-from celeste.types import ImageContent
+from celeste.types import ImageContent, RawUsage
 
 from ...io import ImageInput
 from .client import GoogleImagesClient
 from .parameters import GOOGLE_INTERACTIONS_PARAMETER_MAPPERS
+
+
+def _image_parts(steps: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    """Yield generated image sources, preferring inline data over a URI."""
+    for step in steps:
+        if step.get("type") != "model_output":
+            continue
+        for part in step.get("content") or []:
+            if part.get("type") != "image":
+                continue
+            mime_type = part.get("mime_type", ImageMimeType.PNG)
+            if data := (part.get("data") or "").strip():
+                yield {"data": data, "mime_type": mime_type}
+            elif uri := (part.get("uri") or "").strip():
+                yield {"url": uri, "mime_type": mime_type}
 
 
 class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient):
@@ -42,19 +58,10 @@ class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient
             "response_format": {"type": "image"},
         }
 
-    def _parse_usage(
-        self, response_data: dict[str, Any]
-    ) -> dict[str, int | float | None]:
+    def _parse_usage(self, response_data: dict[str, Any]) -> RawUsage:
         """Parse usage from response."""
         usage = super()._parse_usage(response_data)
-        steps = response_data.get("steps", [])
-        num_images = sum(
-            1
-            for step in steps
-            if step.get("type") == "model_output"
-            for part in step.get("content", [])
-            if part.get("type") == "image"
-        )
+        num_images = sum(1 for _ in _image_parts(response_data.get("steps") or []))
         return {**usage, UsageField.NUM_IMAGES: num_images}
 
     def _parse_content(
@@ -63,25 +70,7 @@ class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient
     ) -> ImageContent:
         """Parse image artifacts from the model_output step."""
         steps = super()._parse_content(response_data)
-        artifacts: list[ImageArtifact] = []
-
-        for step in steps:
-            if step.get("type") != "model_output":
-                continue
-            for part in step.get("content", []):
-                if part.get("type") != "image" or not (
-                    part.get("data") or part.get("uri")
-                ):
-                    continue
-                mime_type = ImageMimeType(part.get("mime_type", "image/png"))
-                if part.get("data"):
-                    artifacts.append(
-                        ImageArtifact(data=part["data"], mime_type=mime_type)
-                    )
-                elif part.get("uri"):
-                    artifacts.append(
-                        ImageArtifact(url=part["uri"], mime_type=mime_type)
-                    )
+        artifacts = [ImageArtifact(**part) for part in _image_parts(steps)]
 
         if not artifacts:
             return ImageArtifact()

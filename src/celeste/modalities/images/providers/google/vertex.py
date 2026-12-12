@@ -1,5 +1,6 @@
 """Google images client (Vertex / GenerateContent, GoogleADC auth only)."""
 
+from collections.abc import Iterator
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
@@ -11,11 +12,26 @@ from celeste.providers.google.generate_content.client import (
     GoogleGenerateContentClient as GoogleGenerateContentMixin,
 )
 from celeste.providers.google.utils import build_media_part
-from celeste.types import ImageContent
+from celeste.types import ImageContent, RawUsage
 
 from ...io import ImageFinishReason, ImageInput
 from .client import GoogleImagesClient
 from .parameters import GOOGLE_VERTEX_PARAMETER_MAPPERS
+
+
+def _image_parts(candidates: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    """Yield nonempty inline images outside thought parts."""
+    for candidate in candidates:
+        content = candidate.get("content") or {}
+        for part in content.get("parts") or []:
+            if part.get("thought"):
+                continue
+            inline_data = part.get("inlineData") or {}
+            if data := (inline_data.get("data") or "").strip():
+                yield {
+                    "data": data,
+                    "mime_type": inline_data.get("mimeType", ImageMimeType.PNG),
+                }
 
 
 class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
@@ -45,18 +61,11 @@ class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
             },
         }
 
-    def _parse_usage(
-        self, response_data: dict[str, Any]
-    ) -> dict[str, int | float | None]:
+    def _parse_usage(self, response_data: dict[str, Any]) -> RawUsage:
         """Parse usage from response."""
         usage = super()._parse_usage(response_data)
-        candidates = response_data.get("candidates", [])
-        num_images = sum(
-            1
-            for candidate in candidates
-            for part in candidate.get("content", {}).get("parts", [])
-            if not part.get("thought") and part.get("inlineData", {}).get("data")
-        )
+        candidates = response_data.get("candidates") or []
+        num_images = sum(1 for _ in _image_parts(candidates))
         return {**usage, UsageField.NUM_IMAGES: num_images}
 
     def _parse_content(
@@ -65,20 +74,7 @@ class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
     ) -> ImageContent:
         """Parse image artifacts from Gemini candidates."""
         candidates = super()._parse_content(response_data)
-        artifacts: list[ImageArtifact] = []
-
-        for candidate in candidates:
-            content = candidate.get("content", {})
-            parts = content.get("parts", [])
-            for part in parts:
-                if part.get("thought"):
-                    continue
-                inline_data = part.get("inlineData", {})
-                base64_data = inline_data.get("data")
-                if not base64_data:
-                    continue
-                mime_type = ImageMimeType(inline_data.get("mimeType", "image/png"))
-                artifacts.append(ImageArtifact(data=base64_data, mime_type=mime_type))
+        artifacts = [ImageArtifact(**part) for part in _image_parts(candidates)]
 
         if not artifacts:
             return ImageArtifact()
