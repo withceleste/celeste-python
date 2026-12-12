@@ -1,7 +1,9 @@
 import pytest
 
-from celeste.core import Modality, Operation, Provider
+from celeste.constraints import Choice
+from celeste.core import Provider
 from celeste.exceptions import ConstraintViolationError
+from celeste.mime_types import AudioMimeType
 from celeste.modalities.audio.constraints import VoiceConstraint
 from celeste.modalities.audio.parameters import AudioParameter
 from celeste.modalities.audio.providers.elevenlabs.voices import ELEVENLABS_VOICES
@@ -51,18 +53,16 @@ def test_provider_descriptions_match_published_metadata() -> None:
     assert GOOGLE_VOICES[0].description == "Bright"
 
 
-def test_google_generate_audio_models_reject_output_format() -> None:
-    """output_format is SPEAK-only: Google's Lyria (GENERATE) endpoint rejects
-    response_format.mime_type, so GENERATE audio models must not declare it."""
-    generate_models = [
-        m
-        for m in GOOGLE_AUDIO_MODELS
-        if Operation.GENERATE in m.operations.get(Modality.AUDIO, set())
-    ]
-    assert generate_models
-    assert all(
-        AudioParameter.OUTPUT_FORMAT not in m.parameter_constraints
-        for m in generate_models
+def test_lyria_output_formats() -> None:
+    formats = {
+        model.id: model.parameter_constraints.get(AudioParameter.OUTPUT_FORMAT)
+        for model in GOOGLE_AUDIO_MODELS
+    }
+
+    assert formats["lyria-3-clip-preview"] is None
+    assert formats["lyria-3-pro-preview"] is None
+    assert formats["lyria-3.5"] == Choice(
+        options=[AudioMimeType.MP3, AudioMimeType.WAV]
     )
 
 

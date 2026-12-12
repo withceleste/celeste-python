@@ -122,6 +122,9 @@ MODELS: list[Model] = [
         display_name="Google Lyria 3.5",
         operations={Modality.AUDIO: {Operation.GENERATE}},
         parameter_constraints={
+            AudioParameter.OUTPUT_FORMAT: Choice(
+                options=[AudioMimeType.MP3, AudioMimeType.WAV]
+            ),
             AudioParameter.REFERENCE_IMAGES: ImagesConstraint(max_count=10),
         },
     ),
