@@ -186,6 +186,35 @@ response = await client.generate("Extract user info: John is 30", output_schema=
 
 > `capability` is still supported but deprecated. Prefer `modality` + `operation`.
 
+## Download generated media
+
+Call `download()` on an image, video, audio or document artifact to get a copy
+with its bytes in memory. The original keeps its URL or path.
+
+```python
+import celeste
+from celeste import Modality
+
+model = "gemini-omni-1.2-flash"
+response = await celeste.videos.generate("A wave breaking", model=model)
+video = await response.content.download()
+
+client = celeste.create_client(Modality.VIDEOS, model=model)
+response = await client.generate("A boat at sunrise")
+video = await response.content.download()
+edited = await client.edit(video, "Make it sunset")
+```
+
+In synchronous code, use `response.content.sync.download()`. For a list of images,
+download each image you need. Existing bytes take priority over a local path,
+then a URL. `get_bytes()` and `get_base64()` only read local content.
+
+Private Google media can reuse the generation credentials while the artifact
+is in memory. JSON and pickle omit this access. For a restored private URL,
+use `await artifact.download(auth=client.auth)` or
+`await artifact.download(api_key=key)`. Download before serializing to keep
+the bytes instead. Treat signed URLs as sensitive even after serialization.
+
 ---
 ## 🪶 Install
 ```bash

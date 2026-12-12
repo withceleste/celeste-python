@@ -9,7 +9,7 @@ from celeste.providers.google.interactions import config
 from celeste.providers.google.interactions.client import (
     GoogleInteractionsClient as GoogleInteractionsMixin,
 )
-from celeste.providers.google.utils import build_content_part, download_video
+from celeste.providers.google.utils import bind_download, build_content_part
 from celeste.types import VideoContent
 
 from ...io import VideoInput
@@ -56,22 +56,10 @@ class GoogleInteractionsVideosClient(GoogleInteractionsMixin, GoogleVideosClient
                 if part.get("data"):
                     return VideoArtifact(data=part["data"], mime_type=mime_type)
                 if part.get("uri"):
-                    return VideoArtifact(url=part["uri"], mime_type=mime_type)
+                    artifact = VideoArtifact(url=part["uri"], mime_type=mime_type)
+                    return bind_download(artifact, response_data)
         msg = "No video content in response"
         raise ValueError(msg)
-
-    async def download_content(self, artifact: VideoArtifact) -> VideoArtifact:
-        """Download video content from the response URI."""
-        if artifact.data is not None:
-            return artifact
-
-        if artifact.url is None:
-            msg = "Artifact has no URL or data to download"
-            raise ValueError(msg)
-
-        response = await download_video(self.http_client, self.auth, artifact.url)
-        self._handle_error_response(response)
-        return VideoArtifact(data=response.content, mime_type=artifact.mime_type)
 
 
 __all__ = ["GoogleInteractionsVideosClient"]

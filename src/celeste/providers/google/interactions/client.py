@@ -7,6 +7,7 @@ from celeste.client import APIMixin
 from celeste.core import UsageField
 from celeste.io import FinishReason
 
+from ..utils import build_media_response, get_media_adc
 from . import config
 
 
@@ -66,6 +67,7 @@ class GoogleInteractionsClient(APIMixin):
         if endpoint is None:
             endpoint = config.GoogleInteractionsEndpoint.CREATE_INTERACTION
 
+        adc = get_media_adc(self.auth, extra_headers)
         headers = await self._json_headers(extra_headers)
         response = await self.http_client.post(
             self._build_url(endpoint),
@@ -74,6 +76,13 @@ class GoogleInteractionsClient(APIMixin):
         )
         self._handle_error_response(response)
         data: dict[str, Any] = response.json()
+        if any(
+            part.get("uri")
+            for step in data.get("steps", [])
+            if step.get("type") == "model_output"
+            for part in step.get("content", [])
+        ):
+            return build_media_response(data, response.request, adc)
         return data
 
     async def _make_stream_request(

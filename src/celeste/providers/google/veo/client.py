@@ -8,30 +8,14 @@ from celeste.client import APIMixin
 from celeste.io import FinishReason
 
 from ..auth import GoogleADC
-from ..utils import download_video
+from ..utils import build_media_response, get_media_adc
 from . import config
 
 logger = logging.getLogger(__name__)
 
 
 class GoogleVeoClient(APIMixin):
-    """Mixin for Veo API capabilities.
-
-    Provides shared implementation for video generation using the Veo API:
-    - _make_request() - HTTP POST with async polling for long-running operations
-    - _parse_content() - Extract raw video dict from response (generic)
-    - download_content() - Download from GCS URL, returns raw bytes (generic)
-
-    Modality clients extend via super() to wrap results in artifacts:
-        class GoogleVeoVideosClient(GoogleVeoMixin, VideosClient):
-            def _parse_content(self, response_data):
-                video_data = super()._parse_content(response_data)  # Get generic dict
-                return VideoArtifact(url=video_data["uri"])
-
-            async def download_content(self, artifact: VideoArtifact) -> VideoArtifact:
-                video_bytes = await super().download_content(artifact.url)  # Get raw bytes
-                return VideoArtifact(data=video_bytes, mime_type=VideoMimeType.MP4, ...)
-    """
+    """Generate videos through the Veo API and poll long-running operations."""
 
     _default_base_url: ClassVar[str] = config.BASE_URL
     _content_fields: ClassVar[set[str]] = {"response"}
@@ -109,6 +93,7 @@ class GoogleVeoClient(APIMixin):
         if endpoint is None:
             endpoint = config.GoogleVeoEndpoint.CREATE_VIDEO
 
+        adc = get_media_adc(self.auth, extra_headers)
         headers = await self._json_headers(extra_headers)
 
         logger.info(f"Initiating video generation with model {self.model.id}")
@@ -144,7 +129,7 @@ class GoogleVeoClient(APIMixin):
                 logger.info(f"Video generation completed: {operation_name}")
                 break
 
-        return operation_data
+        return build_media_response(operation_data, response.request, adc)
 
     def _parse_content(self, response_data: dict[str, Any]) -> Any:
         """Extract raw video dict from response.
@@ -174,31 +159,6 @@ class GoogleVeoClient(APIMixin):
     def _parse_finish_reason(self, response_data: dict[str, Any]) -> FinishReason:
         """Veo API doesn't provide finish reasons."""
         return FinishReason(reason=None)
-
-    async def download_content(
-        self, url: str, extra_headers: dict[str, str] | None = None
-    ) -> bytes:
-        """Download video content from GCS URL.
-
-        Returns raw bytes that modality clients wrap in VideoArtifact.
-
-        Args:
-            url: GCS URL (gs://) or HTTPS URL to download from.
-            extra_headers: Optional extra HTTP headers to include.
-
-        Returns:
-            Raw video bytes.
-        """
-        response = await download_video(
-            self.http_client,
-            self.auth,
-            url,
-            extra_headers,
-            timeout=config.DEFAULT_TIMEOUT,
-        )
-
-        self._handle_error_response(response)
-        return response.content
 
 
 __all__ = ["GoogleVeoClient"]

@@ -16,7 +16,7 @@ async def test_edit(provider: Provider, model: str) -> None:
     client = create_client(modality=Modality.VIDEOS, provider=provider, model=model)
 
     generated = await client.generate(prompt="A red ball bouncing on a white floor")
-    source = await client.download_content(generated.content)
+    source = await generated.content.download()
 
     response = await client.edit(video=source, prompt="Make the ball blue")
 

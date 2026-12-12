@@ -13,6 +13,7 @@ from celeste.providers.google.interactions.client import (
 from celeste.providers.google.interactions.streaming import (
     GoogleInteractionsStream as _GoogleInteractionsStream,
 )
+from celeste.providers.google.utils import bind_download
 from celeste.types import AudioContent
 
 from ...client import AudioClient
@@ -112,11 +113,12 @@ class GoogleAudioClient(GoogleInteractionsMixin, AudioClient):
                     mime_type=_to_audio_mime(audio_part.get("mime_type")),
                     metadata=metadata,
                 )
-            return AudioArtifact(
+            artifact = AudioArtifact(
                 url=audio_part["uri"],
                 mime_type=_to_audio_mime(audio_part.get("mime_type")),
                 metadata=metadata,
             )
+            return bind_download(artifact, response_data)
         msg = "No audio content in response"
         raise ValueError(msg)
 

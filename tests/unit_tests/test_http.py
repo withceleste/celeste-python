@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 import celeste.http as http_module
+from celeste.artifacts import Artifact
 from celeste.core import Modality, Provider
 from celeste.http import (
     DEFAULT_TIMEOUT,
@@ -17,6 +18,8 @@ from celeste.http import (
     get_http_client,
 )
 from tests.unit_tests.conftest import async_iter
+
+from ._http_helpers import _mock_http
 
 
 @pytest.fixture
@@ -35,6 +38,58 @@ def isolated_registry() -> Generator[None]:
     yield
     http_module._http_clients.clear()
     http_module._http_clients.update(previous)
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "body", "error"),
+    [
+        (200, {}, b"", ValueError),
+        (200, {"Content-Range": "bytes 0-3/500"}, b"part", ValueError),
+        (206, {}, b"part", ValueError),
+        (403, {}, b"denied", httpx.HTTPStatusError),
+    ],
+)
+async def test_download_requires_a_complete_file(
+    status: int, headers: dict[str, str], body: bytes, error: type[Exception]
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.extensions["timeout"]["read"] == DEFAULT_TIMEOUT
+        return httpx.Response(status, headers=headers, content=body)
+
+    async with _mock_http(handle):
+        with pytest.raises(error):
+            await Artifact(url="https://cdn.test/file").download()
+
+
+@pytest.mark.parametrize(
+    "invalid", ["file:///etc/file", "https:///file", "https://user:pass@cdn.test/file"]
+)
+async def test_download_validates_each_url_before_sending(invalid: str) -> None:
+    seen: list[httpx.URL] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url)
+        return httpx.Response(302, headers={"location": invalid})
+
+    async with _mock_http(handle):
+        with pytest.raises(ValueError):
+            await Artifact(url=invalid).download()
+        with pytest.raises(ValueError):
+            await Artifact(url="https://cdn.test/start").download()
+    assert seen == [httpx.URL("https://cdn.test/start")]
+
+
+async def test_download_limits_redirects() -> None:
+    seen: list[httpx.URL] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url)
+        return httpx.Response(302, headers={"location": "/loop"})
+
+    async with _mock_http(handle):
+        with pytest.raises(httpx.TooManyRedirects):
+            await Artifact(url="https://cdn.test/start").download()
+    assert len(seen) == 21
 
 
 async def test_client_is_lazy_reused_and_closed(transport: AsyncMock) -> None:
