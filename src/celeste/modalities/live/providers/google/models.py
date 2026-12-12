@@ -50,4 +50,21 @@ MODELS: list[Model] = [
             LiveParameter.THINKING_LEVEL: Choice(options=["LOW", "MEDIUM", "HIGH"]),
         },
     ),
+    Model(
+        id="gemini-4-live",
+        provider=Provider.GOOGLE,
+        display_name="Gemini 4 Live",
+        streaming=True,
+        operations={Modality.LIVE: {Operation.CONNECT}},
+        parameter_constraints={
+            **_MEDIA_CONSTRAINTS,
+            LiveParameter.VOICE: VoiceConstraint(
+                voices=GOOGLE_VOICES, custom_voices=True
+            ),
+            LiveParameter.MAX_TOKENS: Range(min=1, max=65536),
+            LiveParameter.THINKING_LEVEL: Choice(
+                options=["MINIMAL", "LOW", "MEDIUM", "HIGH"]
+            ),
+        },
+    ),
 ]
