@@ -8,7 +8,6 @@ from celeste.core import UsageField
 from celeste.io import FinishReason
 
 from . import config
-from .tools import hosted_tool_marker
 
 
 class OpenResponsesClient(APIMixin):
@@ -139,8 +138,10 @@ class OpenResponsesClient(APIMixin):
         for item in response_data.get("output") or []:
             if not isinstance(item, dict):
                 continue
-            if marker := hosted_tool_marker(item):
-                output.append(marker)
+            if item.get("type") in {"file_search_call", "web_search_call"}:
+                output.append(
+                    {key: item[key] for key in ("type", "status") if key in item}
+                )
             elif item.get("type") == "message":
                 refusals = [
                     part

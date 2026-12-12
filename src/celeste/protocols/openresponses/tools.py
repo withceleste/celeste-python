@@ -40,13 +40,6 @@ class WebSearchMapper(ToolMapper):
 TOOL_MAPPERS: list[ToolMapper] = [WebSearchMapper()]
 
 
-def hosted_tool_marker(item: dict[str, Any]) -> dict[str, Any] | None:
-    """Keep billing fields without search queries, results, or replay data."""
-    if item.get("type") not in {"file_search_call", "web_search_call"}:
-        return None
-    return {key: item[key] for key in ("type", "status") if key in item}
-
-
 def parse_tool_calls(response_data: dict[str, Any]) -> list[ToolCall]:
     """Parse executable tool calls, leaving unfinished items in the raw response."""
     tool_calls: list[ToolCall] = []
@@ -134,7 +127,6 @@ def parse_annotations(output: list[dict[str, Any]]) -> list[dict[str, Any]]:
 __all__ = [
     "TOOL_MAPPERS",
     "WebSearchMapper",
-    "hosted_tool_marker",
     "native_replay_output",
     "parse_annotations",
     "parse_content",

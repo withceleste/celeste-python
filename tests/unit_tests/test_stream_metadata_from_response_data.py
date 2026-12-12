@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from celeste.core import Modality, Provider
 from celeste.modalities.text.providers.google.interactions import (
     GoogleInteractionsTextStream,
@@ -43,6 +45,60 @@ async def test_openai_stream_builds_metadata_from_inner_response_data() -> None:
     raw_events = metadata.get("raw_events", [])
     assert len(raw_events) == 1  # Only response_data, deltas filtered
     assert raw_events[0].get("status") == "completed"
+
+
+async def test_openai_stream_without_items_accepts_null_output() -> None:
+    response = {"status": "incomplete", "output": None, "usage": {"input_tokens": 3}}
+    stream = OpenAITextStream(
+        async_iter([{"type": "response.incomplete", "response": response}])
+    )
+    async for _ in stream:
+        pass
+
+    assert stream.output.metadata["raw_response"]["output"] == []
+    assert stream.output.usage.input_tokens == 3
+    assert response["output"] is None
+
+
+@pytest.mark.parametrize(
+    ("status", "terminal"),
+    [
+        ("completed", {}),
+        ("incomplete", {"output": []}),
+        ("completed", {"output": [{"type": "reasoning", "id": "final"}]}),
+    ],
+)
+async def test_openai_stream_uses_one_terminal_response(
+    status: str,
+    terminal: dict[str, Any],
+) -> None:
+    reasoning = {"type": "reasoning", "id": "first"}
+    call = {
+        "type": "function_call",
+        "name": "lookup",
+        "call_id": "c1",
+        "arguments": "{}",
+    }
+    response = {"status": status, "usage": {"input_tokens": 4}, **terminal}
+    items = terminal.get("output") or [reasoning, call]
+    done = {"type": "response.output_item.done", "output_index": 1, "item": call}
+    events = [
+        done,
+        {"type": "response.output_item.done", "output_index": 0, "item": reasoning},
+        done,
+        {"type": f"response.{status}", "response": response},
+    ]
+    stream = OpenAITextStream(async_iter(events))
+    async for _ in stream:
+        pass
+
+    output = stream.output
+    assert output.metadata["raw_response"] == {**response, "output": items}
+    assert output.metadata["raw_events"][0] == output.metadata["raw_response"]
+    assert output.signature == items
+    assert [tool.id for tool in output.tool_calls] == (["c1"] if call in items else [])
+    assert output.usage.input_tokens == 4
+    assert response == {"status": status, "usage": {"input_tokens": 4}, **terminal}
 
 
 async def test_google_stream_builds_metadata_from_event_response_data() -> None:
