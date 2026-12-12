@@ -5,6 +5,7 @@ import pytest
 from celeste import Modality, Operation, Provider, create_client
 from celeste.artifacts import AudioArtifact
 from celeste.auth import NoAuth
+from celeste.exceptions import ConstraintViolationError
 from celeste.mime_types import AudioMimeType
 from celeste.modalities.audio import AudioInput
 from celeste.modalities.audio.providers.elevenlabs import ElevenLabsAudioClient
@@ -108,6 +109,19 @@ def test_elevenlabs_selects_backend_by_model(
     assert type(client) is backend
     assert client._speak_endpoint == speak_endpoint
     assert client._transcribe_endpoint == transcribe_endpoint
+
+
+def test_elevenlabs_transcription_temperature_range() -> None:
+    client = _client(Provider.ELEVENLABS)
+    audio = AudioArtifact(data=b"fake-audio", mime_type=AudioMimeType.WAV)
+    inputs = AudioInput(audio=audio)
+
+    for temperature in (0.0, 1.25, 2.0):
+        request = client._build_request(inputs, temperature=temperature)
+        assert request["temperature"] == temperature
+    for temperature in (-0.01, 2.01):
+        with pytest.raises(ConstraintViolationError):
+            client._build_request(inputs, temperature=temperature)
 
 
 def test_elevenlabs_rejects_unknown_audio_model() -> None:

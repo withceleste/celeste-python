@@ -90,6 +90,7 @@ _SCRIBE_MIME_TYPES = [
 
 _SCRIBE_CONSTRAINTS = {
     AudioParameter.AUDIO: AudioConstraint(supported_mime_types=_SCRIBE_MIME_TYPES),
+    AudioParameter.TEMPERATURE: Range(min=0.0, max=2.0),
 }
 
 ELEVENLABS_TTS_MODELS: list[Model] = [
