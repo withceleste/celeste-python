@@ -145,10 +145,8 @@ def test_interactions_reference_images_stay_inside_user_input_content() -> None:
     assert content[1] == {"type": "text", "text": "combine these"}
 
 
-def test_interactions_parse_content_extracts_image_from_model_output_step() -> None:
-    client = GoogleInteractionsImagesClient(
-        model=_model(), provider=Provider.GOOGLE, auth=_api_key_auth()
-    )
+async def test_interactions_returns_one_image_from_model_output() -> None:
+    client = create_client(Modality.IMAGES, model=_model(), auth=_api_key_auth())
 
     response_data = {
         "id": "v1_abc",
@@ -157,17 +155,18 @@ def test_interactions_parse_content_extracts_image_from_model_output_step() -> N
             {
                 "type": "model_output",
                 "content": [
-                    {"type": "image", "data": "YWJj", "mime_type": "image/png"}
+                    {"type": "image", "data": ""},
+                    {"type": "image", "data": "YWJj", "mime_type": "image/png"},
                 ],
             }
         ],
     }
 
-    artifact = client._parse_content(response_data)
+    with patch.object(type(client), "_make_request", return_value=response_data):
+        output = await client.generate("a tree")
 
-    assert isinstance(artifact, ImageArtifact)
-    assert artifact.data == b"abc"
-    assert artifact.mime_type == ImageMimeType.PNG
+    assert output.usage.num_images == 1
+    assert output.content == ImageArtifact(data=b"abc", mime_type=ImageMimeType.PNG)
 
 
 async def test_interactions_counts_only_images_with_data_or_a_uri() -> None:
@@ -181,13 +180,9 @@ async def test_interactions_counts_only_images_with_data_or_a_uri() -> None:
                 "content": [
                     {"type": "image"},
                     {"type": "image", "data": "", "uri": " "},
+                    {"type": "image", "data": "===="},
                     {"type": "image", "data": "YWJj", "uri": uri},
-                    {
-                        "type": "image",
-                        "data": " ",
-                        "uri": uri,
-                        "mime_type": "image/jpeg",
-                    },
+                    {"type": "image", "uri": uri, "mime_type": "image/jpeg"},
                 ],
             },
         ],
@@ -198,29 +193,18 @@ async def test_interactions_counts_only_images_with_data_or_a_uri() -> None:
 
     assert output.usage.num_images == 2
     assert output.content == [
-        ImageArtifact(data=b"abc", mime_type=ImageMimeType.PNG),
+        ImageArtifact(data=b"abc", url=uri),
         ImageArtifact(url=uri, mime_type=ImageMimeType.JPEG),
     ]
 
 
-@pytest.mark.parametrize("data", ["", "  ", "===="])
-async def test_vertex_excludes_empty_images_and_thoughts(data: str) -> None:
+async def test_vertex_image_other_reports_zero_images_and_keeps_usage() -> None:
     client = create_client(
         Modality.IMAGES, model=_model(), auth=GoogleADC(project_id="p")
     )
     response = {
         "usageMetadata": {"promptTokenCount": 15, "totalTokenCount": 15},
-        "candidates": [
-            {"finishReason": "IMAGE_OTHER"},
-            {
-                "content": {
-                    "parts": [
-                        {"thought": True, "inlineData": {"data": "YWJj"}},
-                        {"inlineData": {"data": data}},
-                    ]
-                }
-            },
-        ],
+        "candidates": [{"finishReason": "IMAGE_OTHER"}],
     }
 
     with patch.object(type(client), "_make_request", return_value=response):
@@ -228,17 +212,22 @@ async def test_vertex_excludes_empty_images_and_thoughts(data: str) -> None:
 
     assert output.usage.num_images == 0
     assert output.usage.total_tokens == 15
-    assert isinstance(output.content, ImageArtifact)
-    assert not output.content.has_content
+    assert output.finish_reason is not None
+    assert output.finish_reason.reason == "IMAGE_OTHER"
+    assert output.content == []
 
 
-async def test_vertex_counts_each_image_in_a_single_candidate() -> None:
+async def test_vertex_counts_only_output_images_in_a_candidate() -> None:
     client = create_client(
         Modality.IMAGES, model=_model(), auth=GoogleADC(project_id="p")
     )
     parts = [
+        {"thought": True, "inlineData": {"data": "YWJj"}},
         {"inlineData": {"data": "YWJj", "mimeType": "image/jpeg"}},
         {"text": "Next image"},
+        {"inlineData": {"data": ""}},
+        {"inlineData": {"data": "  "}},
+        {"inlineData": {"data": "===="}},
         {"inlineData": {"data": "cmVm"}},
     ]
     response = {"candidates": [{"content": {"parts": parts}}]}
@@ -248,5 +237,5 @@ async def test_vertex_counts_each_image_in_a_single_candidate() -> None:
     assert output.usage.num_images == 2
     assert output.content == [
         ImageArtifact(data=b"abc", mime_type=ImageMimeType.JPEG),
-        ImageArtifact(data=b"ref", mime_type=ImageMimeType.PNG),
+        ImageArtifact(data=b"ref"),
     ]

@@ -3,7 +3,6 @@
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
-from celeste.mime_types import ImageMimeType
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.generate_content import config
 from celeste.providers.google.generate_content.client import (
@@ -54,18 +53,17 @@ class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
         for candidate in candidates:
             content = candidate.get("content") or {}
             for part in content.get("parts") or []:
-                if part.get("thought"):
+                inline_data = part.get("inlineData")
+                if part.get("thought") or not inline_data:
                     continue
-                inline_data = part.get("inlineData") or {}
-                if data := (inline_data.get("data") or "").strip():
-                    mime_type = inline_data.get("mimeType", ImageMimeType.PNG)
-                    artifacts.append(ImageArtifact(data=data, mime_type=mime_type))
+                artifact = ImageArtifact(
+                    data=inline_data.get("data"),
+                    mime_type=inline_data.get("mimeType"),
+                )
+                if artifact.has_content:
+                    artifacts.append(artifact)
 
-        if not artifacts:
-            return ImageArtifact()
-        if len(artifacts) == 1:
-            return artifacts[0]
-        return artifacts
+        return artifacts[0] if len(artifacts) == 1 else artifacts
 
     def _parse_finish_reason(self, response_data: dict[str, Any]) -> ImageFinishReason:
         """Parse finish reason from response."""

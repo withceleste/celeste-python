@@ -40,10 +40,9 @@ class GoogleImagesClient(ImagesClient):
         self, response_data: dict[str, Any], content: ImageContent
     ) -> ImageUsage:
         """Count returned images after decoding, alongside Google's token usage."""
-        artifacts = content if isinstance(content, list) else [content]
         usage = self._parse_usage(response_data)
-        usage[UsageField.NUM_IMAGES] = sum(image.has_content for image in artifacts)
-        return ImageUsage.model_validate(usage)
+        usage[UsageField.NUM_IMAGES] = len(content) if isinstance(content, list) else 1
+        return self._usage_class.model_validate(usage)
 
 
 __all__ = ["GoogleImagesClient"]

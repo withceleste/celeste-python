@@ -3,7 +3,6 @@
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
-from celeste.mime_types import ImageMimeType
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.interactions import config
 from celeste.providers.google.interactions.client import (
@@ -54,17 +53,15 @@ class GoogleInteractionsImagesClient(GoogleInteractionsMixin, GoogleImagesClient
             for part in step.get("content") or []:
                 if part.get("type") != "image":
                     continue
-                mime_type = part.get("mime_type", ImageMimeType.PNG)
-                if data := (part.get("data") or "").strip():
-                    artifacts.append(ImageArtifact(data=data, mime_type=mime_type))
-                elif uri := (part.get("uri") or "").strip():
-                    artifacts.append(ImageArtifact(url=uri, mime_type=mime_type))
+                artifact = ImageArtifact(
+                    data=part.get("data"),
+                    url=part.get("uri"),
+                    mime_type=part.get("mime_type"),
+                )
+                if artifact.has_content:
+                    artifacts.append(artifact)
 
-        if not artifacts:
-            return ImageArtifact()
-        if len(artifacts) == 1:
-            return artifacts[0]
-        return artifacts
+        return artifacts[0] if len(artifacts) == 1 else artifacts
 
 
 __all__ = ["GoogleInteractionsImagesClient"]
