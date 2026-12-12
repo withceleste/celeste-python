@@ -175,23 +175,6 @@ MODELS: list[Model] = [
         },
     ),
     Model(
-        id="gpt-5",
-        provider=Provider.OPENAI,
-        display_name="GPT-5",
-        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
-        streaming=True,
-        parameter_constraints={
-            Parameter.MAX_TOKENS: Range(min=16, max=128000),
-            TextParameter.THINKING_LEVEL: Choice(
-                options=["minimal", "low", "medium", "high"]
-            ),
-            TextParameter.TOOLS: ToolSupport(tools=[WebSearch]),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            TextParameter.IMAGE: ImagesConstraint(),
-            TextParameter.DOCUMENT: DocumentsConstraint(),
-        },
-    ),
-    Model(
         id="gpt-5.2",
         provider=Provider.OPENAI,
         display_name="GPT-5.2",
@@ -272,41 +255,6 @@ MODELS: list[Model] = [
             TextParameter.VERBOSITY: Choice(options=["low", "medium", "high"]),
             TextParameter.TOOLS: ToolSupport(tools=[WebSearch]),
             TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            TextParameter.IMAGE: ImagesConstraint(),
-            TextParameter.DOCUMENT: DocumentsConstraint(),
-        },
-    ),
-    Model(
-        id="gpt-5-mini",
-        provider=Provider.OPENAI,
-        display_name="GPT-5 Mini",
-        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
-        streaming=True,
-        parameter_constraints={
-            Parameter.MAX_TOKENS: Range(min=16, max=128000),
-            TextParameter.THINKING_LEVEL: Choice(
-                options=["minimal", "low", "medium", "high"]
-            ),
-            TextParameter.TOOLS: ToolSupport(tools=[WebSearch]),
-            TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            TextParameter.IMAGE: ImagesConstraint(),
-            TextParameter.DOCUMENT: DocumentsConstraint(),
-        },
-    ),
-    Model(
-        id="gpt-5-nano",
-        provider=Provider.OPENAI,
-        display_name="GPT-5 Nano",
-        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
-        streaming=True,
-        parameter_constraints={
-            Parameter.MAX_TOKENS: Range(min=16, max=128000),
-            TextParameter.THINKING_LEVEL: Choice(
-                options=["minimal", "low", "medium", "high"]
-            ),
-            TextParameter.TOOLS: ToolSupport(tools=[WebSearch]),
             TextParameter.OUTPUT_SCHEMA: Schema(),
             TextParameter.IMAGE: ImagesConstraint(),
             TextParameter.DOCUMENT: DocumentsConstraint(),
