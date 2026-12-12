@@ -1,12 +1,14 @@
 """Unit tests for Google images provider Interactions/Vertex dispatch and wire shape."""
 
+from unittest.mock import patch
+
 import pytest
 from pydantic import SecretStr
 
 from celeste import Model, create_client
 from celeste.artifacts import ImageArtifact
 from celeste.auth import AuthHeader
-from celeste.core import Modality, Operation, Provider, UsageField
+from celeste.core import Modality, Operation, Provider
 from celeste.mime_types import ImageMimeType
 from celeste.modalities.images.io import ImageInput
 from celeste.modalities.images.providers.google import GoogleImagesClient
@@ -168,10 +170,8 @@ def test_interactions_parse_content_extracts_image_from_model_output_step() -> N
     assert artifact.mime_type == ImageMimeType.PNG
 
 
-def test_interactions_counts_only_images_with_data_or_a_uri() -> None:
-    client = GoogleInteractionsImagesClient(
-        model=_model(), provider=Provider.GOOGLE, auth=_api_key_auth()
-    )
+async def test_interactions_counts_only_images_with_data_or_a_uri() -> None:
+    client = create_client(Modality.IMAGES, model=_model(), auth=_api_key_auth())
     uri = "https://example.com/image.jpg"
     response = {
         "steps": [
@@ -193,16 +193,20 @@ def test_interactions_counts_only_images_with_data_or_a_uri() -> None:
         ],
     }
 
-    assert client._parse_usage(response)[UsageField.NUM_IMAGES] == 2
-    assert client._parse_content(response) == [
+    with patch.object(type(client), "_make_request", return_value=response):
+        output = await client.generate("two images")
+
+    assert output.usage.num_images == 2
+    assert output.content == [
         ImageArtifact(data=b"abc", mime_type=ImageMimeType.PNG),
         ImageArtifact(url=uri, mime_type=ImageMimeType.JPEG),
     ]
 
 
-def test_vertex_counts_zero_images_for_empty_and_thought_only_candidates() -> None:
-    client = GoogleVertexImagesClient(
-        model=_model(), provider=Provider.GOOGLE, auth=GoogleADC(project_id="p")
+@pytest.mark.parametrize("data", ["", "  ", "===="])
+async def test_vertex_excludes_empty_images_and_thoughts(data: str) -> None:
+    client = create_client(
+        Modality.IMAGES, model=_model(), auth=GoogleADC(project_id="p")
     )
     response = {
         "usageMetadata": {"promptTokenCount": 15, "totalTokenCount": 15},
@@ -212,14 +216,37 @@ def test_vertex_counts_zero_images_for_empty_and_thought_only_candidates() -> No
                 "content": {
                     "parts": [
                         {"thought": True, "inlineData": {"data": "YWJj"}},
-                        {"inlineData": {"data": " "}},
+                        {"inlineData": {"data": data}},
                     ]
                 }
             },
         ],
     }
 
-    usage = client._parse_usage(response)
-    assert usage[UsageField.NUM_IMAGES] == 0
-    assert usage[UsageField.TOTAL_TOKENS] == 15
-    assert client._parse_content(response) == ImageArtifact()
+    with patch.object(type(client), "_make_request", return_value=response):
+        output = await client.generate("a tree")
+
+    assert output.usage.num_images == 0
+    assert output.usage.total_tokens == 15
+    assert isinstance(output.content, ImageArtifact)
+    assert not output.content.has_content
+
+
+async def test_vertex_counts_each_image_in_a_single_candidate() -> None:
+    client = create_client(
+        Modality.IMAGES, model=_model(), auth=GoogleADC(project_id="p")
+    )
+    parts = [
+        {"inlineData": {"data": "YWJj", "mimeType": "image/jpeg"}},
+        {"text": "Next image"},
+        {"inlineData": {"data": "cmVm"}},
+    ]
+    response = {"candidates": [{"content": {"parts": parts}}]}
+    with patch.object(type(client), "_make_request", return_value=response):
+        output = await client.generate("two images")
+
+    assert output.usage.num_images == 2
+    assert output.content == [
+        ImageArtifact(data=b"abc", mime_type=ImageMimeType.JPEG),
+        ImageArtifact(data=b"ref", mime_type=ImageMimeType.PNG),
+    ]

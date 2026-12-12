@@ -1,10 +1,8 @@
 """Google images client (Vertex / GenerateContent, GoogleADC auth only)."""
 
-from collections.abc import Iterator
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
-from celeste.core import UsageField
 from celeste.mime_types import ImageMimeType
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.generate_content import config
@@ -12,26 +10,11 @@ from celeste.providers.google.generate_content.client import (
     GoogleGenerateContentClient as GoogleGenerateContentMixin,
 )
 from celeste.providers.google.utils import build_media_part
-from celeste.types import ImageContent, RawUsage
+from celeste.types import ImageContent
 
 from ...io import ImageFinishReason, ImageInput
 from .client import GoogleImagesClient
 from .parameters import GOOGLE_VERTEX_PARAMETER_MAPPERS
-
-
-def _image_parts(candidates: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
-    """Yield nonempty inline images outside thought parts."""
-    for candidate in candidates:
-        content = candidate.get("content") or {}
-        for part in content.get("parts") or []:
-            if part.get("thought"):
-                continue
-            inline_data = part.get("inlineData") or {}
-            if data := (inline_data.get("data") or "").strip():
-                yield {
-                    "data": data,
-                    "mime_type": inline_data.get("mimeType", ImageMimeType.PNG),
-                }
 
 
 class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
@@ -61,20 +44,22 @@ class GoogleVertexImagesClient(GoogleGenerateContentMixin, GoogleImagesClient):
             },
         }
 
-    def _parse_usage(self, response_data: dict[str, Any]) -> RawUsage:
-        """Parse usage from response."""
-        usage = super()._parse_usage(response_data)
-        candidates = response_data.get("candidates") or []
-        num_images = sum(1 for _ in _image_parts(candidates))
-        return {**usage, UsageField.NUM_IMAGES: num_images}
-
     def _parse_content(
         self,
         response_data: dict[str, Any],
     ) -> ImageContent:
         """Parse image artifacts from Gemini candidates."""
         candidates = super()._parse_content(response_data)
-        artifacts = [ImageArtifact(**part) for part in _image_parts(candidates)]
+        artifacts: list[ImageArtifact] = []
+        for candidate in candidates:
+            content = candidate.get("content") or {}
+            for part in content.get("parts") or []:
+                if part.get("thought"):
+                    continue
+                inline_data = part.get("inlineData") or {}
+                if data := (inline_data.get("data") or "").strip():
+                    mime_type = inline_data.get("mimeType", ImageMimeType.PNG)
+                    artifacts.append(ImageArtifact(data=data, mime_type=mime_type))
 
         if not artifacts:
             return ImageArtifact()
