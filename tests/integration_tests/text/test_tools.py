@@ -23,7 +23,7 @@ WEB_SEARCH_MODELS = [
 
 FUNCTION_TOOL_MODELS = [
     (Provider.ANTHROPIC, "claude-haiku-4-5", True),
-    (Provider.DEEPSEEK, "deepseek-v4-flash", False),
+    (Provider.DEEPSEEK, "deepseek-flash", False),
     (Provider.GOOGLE, "gemini-2.5-flash-lite", True),
     (Provider.GROQ, "openai/gpt-oss-20b", False),
     (Provider.HUGGINGFACE, "Qwen/Qwen3-4B-Instruct-2507", False),

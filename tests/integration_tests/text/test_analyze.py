@@ -6,6 +6,7 @@ from celeste.modalities.text import TextOutput, TextUsage
 CASES = [
     (Provider.ANTHROPIC, "claude-haiku-4-5", "square_image", "image"),
     (Provider.COHERE, "command-a-vision-07-2025", "square_image", "image"),
+    (Provider.DEEPSEEK, "deepseek-flash", "square_image", "image"),
     (Provider.GOOGLE, "gemini-2.5-flash-lite", "square_image", "image"),
     (Provider.GROQ, "qwen/qwen3.8-27b", "square_image", "image"),
     (Provider.META, "muse-spark-1.3", "square_image", "image"),

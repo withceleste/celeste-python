@@ -1,6 +1,6 @@
 """Google models for videos modality."""
 
-from celeste.constraints import Choice, ImageConstraint, ImagesConstraint, Range
+from celeste.constraints import Choice, ImageConstraint, ImagesConstraint
 from celeste.core import Modality, Operation, Provider
 from celeste.mime_types import ImageMimeType
 from celeste.models import Model
@@ -19,32 +19,6 @@ GOOGLE_VEO_MODELS: list[Model] = []
 
 # Interactions API models (Gemini Omni)
 GOOGLE_OMNI_MODELS: list[Model] = [
-    Model(
-        id="gemini-omni-flash-preview",
-        provider=Provider.GOOGLE,
-        display_name="Gemini Omni Flash (Preview)",
-        operations={Modality.VIDEOS: {Operation.GENERATE, Operation.EDIT}},
-        parameter_constraints={
-            VideoParameter.ASPECT_RATIO: Choice(options=["16:9", "9:16"]),
-            VideoParameter.DURATION: Range(min=3, max=10),
-            VideoParameter.FIRST_FRAME: ImageConstraint(),
-            VideoParameter.REFERENCE_IMAGES: ImagesConstraint(),
-        },
-    ),
-    Model(
-        id="gemini-omni-1.1-flash",
-        provider=Provider.GOOGLE,
-        display_name="Gemini Omni Flash",
-        operations={Modality.VIDEOS: {Operation.GENERATE, Operation.EDIT}},
-        parameter_constraints={
-            VideoParameter.ASPECT_RATIO: Choice(options=["16:9", "9:16"]),
-            VideoParameter.RESOLUTION: Choice(options=["360p", "720p", "1080p", "4k"]),
-            VideoParameter.DURATION: Range(min=3, max=10),
-            VideoParameter.FIRST_FRAME: ImageConstraint(),
-            VideoParameter.LAST_FRAME: ImageConstraint(),
-            VideoParameter.REFERENCE_IMAGES: ImagesConstraint(),
-        },
-    ),
     Model(
         id="gemini-omni-1.2-flash",
         provider=Provider.GOOGLE,

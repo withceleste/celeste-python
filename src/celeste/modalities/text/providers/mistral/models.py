@@ -153,32 +153,6 @@ MODELS: list[Model] = [
         },
     ),
     Model(
-        id="devstral-medium-latest",
-        provider=Provider.MISTRAL,
-        display_name="Devstral Medium",
-        operations={Modality.TEXT: {Operation.GENERATE}},
-        streaming=True,
-        parameter_constraints={
-            Parameter.TEMPERATURE: Range(min=0.0, max=1.5),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            TextParameter.TOOLS: ToolSupport(tools=[]),
-            TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
-        },
-    ),
-    Model(
-        id="devstral-2512",
-        provider=Provider.MISTRAL,
-        display_name="Devstral 2",
-        operations={Modality.TEXT: {Operation.GENERATE}},
-        streaming=True,
-        parameter_constraints={
-            Parameter.TEMPERATURE: Range(min=0.0, max=1.5),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            TextParameter.TOOLS: ToolSupport(tools=[]),
-            TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
-        },
-    ),
-    Model(
         id="pixtral-12b-latest",
         provider=Provider.MISTRAL,
         display_name="Pixtral 12B",

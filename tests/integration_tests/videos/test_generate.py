@@ -14,10 +14,9 @@ pytestmark = pytest.mark.slow
     [
         (
             Provider.GOOGLE,
-            "gemini-omni-1.1-flash",
+            "gemini-omni-1.2-flash",
             {"duration": 3, "resolution": "360p"},
         ),
-        (Provider.GOOGLE, "gemini-omni-flash-preview", {}),
         (
             Provider.BYTEPLUS,
             "seedance-1-0-pro-250528",
