@@ -40,7 +40,7 @@ MODELS: list[Model] = [
                     "auto",
                 ]
             ),
-            ImageParameter.SAFETY_TOLERANCE: Range(min=0, max=7),
+            ImageParameter.SAFETY_TOLERANCE: Range(min=0, max=6),
             ImageParameter.OUTPUT_FORMAT: Choice(options=["jpeg", "png"]),
         },
     ),
