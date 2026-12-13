@@ -187,7 +187,10 @@ async def test_terminal_event_closes_http_body_before_eof() -> None:
 
     async def consume() -> TextOutput:
         stream = celeste.text.stream.generate(
-            "hello", provider=Provider.GOOGLE, model="gemini-2.5-flash", api_key="test"
+            "hello",
+            provider=Provider.GOOGLE,
+            model="gemini-3.5-flash-lite",
+            api_key="test",
         )
         _ = [chunk async for chunk in stream]
         return stream.output

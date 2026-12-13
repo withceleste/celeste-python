@@ -48,7 +48,7 @@ def test_explicit_protocol_takes_precedence_over_provider_selector() -> None:
     client = create_client(
         Modality.TEXT,
         provider=Provider.GOOGLE,
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         protocol=Protocol.OPENRESPONSES,
         base_url="https://proxy.example.com",
         auth=NoAuth(),

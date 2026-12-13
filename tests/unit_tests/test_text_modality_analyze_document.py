@@ -26,7 +26,12 @@ PDF_URL = "https://example.com/doc.pdf"
 # Provider -> (client class, model id, request key, prompt part type).
 _CLIENTS = {
     Provider.OPENAI: (OpenAITextClient, "gpt-4o", "input", "input_text"),
-    Provider.GOOGLE: (GoogleInteractionsTextClient, "gemini-2.5-pro", "input", "text"),
+    Provider.GOOGLE: (
+        GoogleInteractionsTextClient,
+        "gemini-3.8-flash",
+        "input",
+        "text",
+    ),
     Provider.ANTHROPIC: (AnthropicTextClient, "claude-sonnet-4-5", "messages", "text"),
     Provider.MISTRAL: (MistralTextClient, "pixtral-12b-latest", "messages", "text"),
 }

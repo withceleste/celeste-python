@@ -19,18 +19,16 @@ from ...parameters import TextParameter
 
 MODELS: list[Model] = [
     Model(
-        id="gemini-2.5-flash",
+        id="gemini-3.5-flash-lite",
         provider=Provider.GOOGLE,
-        display_name="Gemini 2.5 Flash",
+        display_name="Gemini 3.5 Flash Lite",
         operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
         streaming=True,
         parameter_constraints={
-            Parameter.TEMPERATURE: Range(min=0.0, max=2.0),
             Parameter.MAX_TOKENS: Range(min=1, max=65536),
-            # Flash: allows -1 (dynamic), 0 (disable), or >= 0
-            TextParameter.THINKING_BUDGET: Range(min=-1, max=24576),
-            # Interactions path (API key): thinking_level; Vertex/ADC: thinking_budget
-            TextParameter.THINKING_LEVEL: Choice(options=["low", "medium", "high"]),
+            TextParameter.THINKING_LEVEL: Choice(
+                options=["minimal", "low", "medium", "high"]
+            ),
             TextParameter.TOOLS: ToolSupport(
                 tools=[WebSearch, CodeExecution, UrlContext]
             ),
@@ -55,33 +53,6 @@ MODELS: list[Model] = [
             # Flash Lite: allows -1 (dynamic), 0 (disable), or >= 512
             TextParameter.THINKING_BUDGET: Range(
                 min=512, max=24576, special_values=[-1, 0]
-            ),
-            # Interactions path (API key): thinking_level; Vertex/ADC: thinking_budget
-            TextParameter.THINKING_LEVEL: Choice(options=["low", "medium", "high"]),
-            TextParameter.TOOLS: ToolSupport(
-                tools=[WebSearch, CodeExecution, UrlContext]
-            ),
-            TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            # Media input support
-            TextParameter.IMAGE: ImagesConstraint(),
-            TextParameter.VIDEO: VideosConstraint(),
-            TextParameter.AUDIO: AudioConstraint(),
-            TextParameter.DOCUMENT: DocumentsConstraint(),
-        },
-    ),
-    Model(
-        id="gemini-2.5-pro",
-        provider=Provider.GOOGLE,
-        display_name="Gemini 2.5 Pro",
-        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
-        streaming=True,
-        parameter_constraints={
-            Parameter.TEMPERATURE: Range(min=0.0, max=2.0),
-            Parameter.MAX_TOKENS: Range(min=1, max=65536),
-            # Pro: allows -1 (dynamic) or >= 128 (cannot use 0)
-            TextParameter.THINKING_BUDGET: Range(
-                min=128, max=32768, special_values=[-1]
             ),
             # Interactions path (API key): thinking_level; Vertex/ADC: thinking_budget
             TextParameter.THINKING_LEVEL: Choice(options=["low", "medium", "high"]),
@@ -175,29 +146,6 @@ MODELS: list[Model] = [
         streaming=True,
         parameter_constraints={
             Parameter.TEMPERATURE: Range(min=0.0, max=2.0),
-            Parameter.MAX_TOKENS: Range(min=1, max=65536),
-            TextParameter.THINKING_LEVEL: Choice(
-                options=["minimal", "low", "medium", "high"]
-            ),
-            TextParameter.TOOLS: ToolSupport(
-                tools=[WebSearch, CodeExecution, UrlContext]
-            ),
-            TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
-            TextParameter.OUTPUT_SCHEMA: Schema(),
-            # Media input support
-            TextParameter.IMAGE: ImagesConstraint(),
-            TextParameter.VIDEO: VideosConstraint(),
-            TextParameter.AUDIO: AudioConstraint(),
-            TextParameter.DOCUMENT: DocumentsConstraint(),
-        },
-    ),
-    Model(
-        id="gemini-3.5-flash-lite",
-        provider=Provider.GOOGLE,
-        display_name="Gemini 3.5 Flash Lite",
-        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
-        streaming=True,
-        parameter_constraints={
             Parameter.MAX_TOKENS: Range(min=1, max=65536),
             TextParameter.THINKING_LEVEL: Choice(
                 options=["minimal", "low", "medium", "high"]

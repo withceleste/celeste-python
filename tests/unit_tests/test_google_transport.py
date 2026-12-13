@@ -429,7 +429,7 @@ async def test_adc_discovery_and_refresh_are_offloaded_and_shared() -> None:
     text = create_client(
         modality=Modality.TEXT,
         provider=Provider.GOOGLE,
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         auth=auth,
     )
     embeddings = create_client(
