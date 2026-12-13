@@ -212,4 +212,33 @@ MODELS: list[Model] = [
             TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
         },
     ),
+    Model(
+        id="magistral-small-latest",
+        provider=Provider.MISTRAL,
+        display_name="Magistral Small",
+        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
+        streaming=True,
+        parameter_constraints={
+            Parameter.TEMPERATURE: Range(min=0.0, max=1.5),
+            TextParameter.THINKING_LEVEL: Choice(options=["none", "high"]),
+            TextParameter.OUTPUT_SCHEMA: Schema(),
+            TextParameter.IMAGE: ImagesConstraint(),
+            TextParameter.DOCUMENT: DocumentsConstraint(),
+            TextParameter.TOOLS: ToolSupport(tools=[]),
+        },
+    ),
+    Model(
+        id="magistral-medium-latest",
+        provider=Provider.MISTRAL,
+        display_name="Magistral Medium",
+        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
+        streaming=True,
+        parameter_constraints={
+            Parameter.TEMPERATURE: Range(min=0.0, max=1.5),
+            TextParameter.OUTPUT_SCHEMA: Schema(),
+            TextParameter.IMAGE: ImagesConstraint(),
+            TextParameter.DOCUMENT: DocumentsConstraint(),
+            TextParameter.TOOLS: ToolSupport(tools=[]),
+        },
+    ),
 ]
