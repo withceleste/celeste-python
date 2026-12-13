@@ -24,16 +24,4 @@ MODELS: list[Model] = [
             EmbeddingsParameter.AUDIO: AudiosConstraint(),
         },
     ),
-    Model(
-        id="gemini-embedding-2-preview",
-        provider=Provider.GOOGLE,
-        display_name="Gemini Embedding 2 Preview",
-        operations={Modality.EMBEDDINGS: {Operation.EMBED}},
-        parameter_constraints={
-            EmbeddingsParameter.DIMENSIONS: Range(min=128, max=3072, step=1),
-            EmbeddingsParameter.IMAGE: ImagesConstraint(),
-            EmbeddingsParameter.VIDEO: VideosConstraint(),
-            EmbeddingsParameter.AUDIO: AudiosConstraint(),
-        },
-    ),
 ]

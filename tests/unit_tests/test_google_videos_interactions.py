@@ -1,11 +1,9 @@
 """Unit tests for Google videos provider Veo/Interactions dispatch and wire shape."""
 
 import pytest
-from pydantic import SecretStr
 
 from celeste import Model, create_client
 from celeste.artifacts import ImageArtifact, VideoArtifact
-from celeste.auth import AuthHeader
 from celeste.core import Modality, Operation, Provider
 from celeste.mime_types import ImageMimeType, VideoMimeType
 from celeste.modalities.videos.io import VideoInput
@@ -28,12 +26,12 @@ def _model(model_id: str) -> Model:
     )
 
 
-def _client(model_id: str) -> GoogleVideosClient:
+def _client(model: Model | None = None) -> GoogleVideosClient:
     client = create_client(
         modality=Modality.VIDEOS,
-        model=_model(model_id),
+        model=model,
         provider=Provider.GOOGLE,
-        auth=AuthHeader(secret=SecretStr("test"), header="x-goog-api-key", prefix=""),
+        api_key="test",
     )
     assert isinstance(client, GoogleVideosClient)
     return client
@@ -44,7 +42,7 @@ def test_veo_model_dispatches_to_veo_backend(monkeypatch: pytest.MonkeyPatch) ->
         "celeste.modalities.videos.providers.google.client._VEO_MODEL_IDS",
         frozenset({"veo-test"}),
     )
-    client = _client("veo-test")
+    client = _client(_model("veo-test"))
     assert type(client) is GoogleVeoVideosClient
 
 
@@ -65,18 +63,19 @@ def test_vertex_veo_parses_video_without_mutating_response(video: dict) -> None:
     assert response["response"]["videos"][0] == {**video, "mimeType": "video/mp4"}
 
 
-def test_omni_model_dispatches_to_interactions_backend() -> None:
-    client = _client("gemini-omni-flash-preview")
+def test_google_video_defaults_to_omni_on_interactions() -> None:
+    client = _client()
+    assert client.model.id == "gemini-omni-1.2-flash"
     assert type(client) is GoogleInteractionsVideosClient
 
 
 def test_unknown_model_raises() -> None:
     with pytest.raises(ValueError, match="Unknown Google videos model"):
-        _client("veo-99-unknown")
+        _client(_model("veo-99-unknown"))
 
 
 def test_interactions_init_request_generate_is_string_input() -> None:
-    client = _client("gemini-omni-flash-preview")
+    client = _client()
 
     request = client._init_request(VideoInput(prompt="a rolling marble"))
 
@@ -87,7 +86,7 @@ def test_interactions_init_request_generate_is_string_input() -> None:
 
 
 def test_interactions_init_request_edit_sends_video_part_and_task() -> None:
-    client = _client("gemini-omni-flash-preview")
+    client = _client()
 
     request = client._init_request(
         VideoInput(
@@ -105,7 +104,7 @@ def test_interactions_init_request_edit_sends_video_part_and_task() -> None:
 
 
 def test_interactions_build_request_first_and_last_frame() -> None:
-    client = _client("gemini-omni-flash-preview")
+    client = _client()
 
     request = client._build_request(
         VideoInput(prompt="animate this"),
@@ -135,7 +134,7 @@ def test_interactions_build_request_first_and_last_frame() -> None:
 def test_interactions_build_request_reference_images(
     video: VideoArtifact | None, task: str, part_types: list[str]
 ) -> None:
-    client = _client("gemini-omni-flash-preview")
+    client = _client()
 
     request = client._build_request(
         VideoInput(prompt="a cat with yarn", video=video),
@@ -160,11 +159,7 @@ def test_interactions_build_request_reference_images(
 def test_interactions_parse_content_video_variants(
     part: dict, data: bytes | None, url: str | None
 ) -> None:
-    client = GoogleInteractionsVideosClient(
-        model=_model("gemini-omni-flash-preview"),
-        provider=Provider.GOOGLE,
-        auth=AuthHeader(secret=SecretStr("test"), header="x-goog-api-key", prefix=""),
-    )
+    client = _client()
 
     artifact = client._parse_content(
         {"status": "completed", "steps": [{"type": "model_output", "content": [part]}]}
