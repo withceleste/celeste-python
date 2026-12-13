@@ -246,7 +246,7 @@ class TestExtendedUsageAttributes:
         assert "gen_ai.response.model" not in telemetry.output_attributes(output)
 
 
-@pytest.mark.parametrize("version", ["gemini-2.5-flash-001", "", "  ", None])
+@pytest.mark.parametrize("version", ["served-version", "", "  ", None])
 async def test_generate_content_response_model(
     version: str | None,
     exporter: tuple[InMemorySpanExporter, TracerProvider],
@@ -254,7 +254,7 @@ async def test_generate_content_response_model(
     """Unary and streaming spans report only the version returned by Vertex."""
     in_memory, provider = exporter
     client = create_client(
-        Modality.TEXT, model="gemini-2.5-flash", auth=GoogleADC(project_id="test")
+        Modality.TEXT, model="gemini-3.5-flash-lite", auth=GoogleADC(project_id="test")
     )
     content = {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
     terminal: dict[str, Any] = {"usageMetadata": {"promptTokenCount": 1}}
@@ -277,7 +277,7 @@ async def test_generate_content_response_model(
 
     spans = in_memory.get_finished_spans()
     for output, span in zip((unary, stream.output), spans, strict=True):
-        assert output.metadata["model"] == "gemini-2.5-flash"
+        assert output.metadata["model"] == "gemini-3.5-flash-lite"
         assert output.metadata["raw_response"] == terminal
         attrs = span.attributes or {}
         if version and version.strip():

@@ -26,7 +26,7 @@ async def check_create_client(modality: Modality) -> None:
         Modality.TEXT,
         Operation.GENERATE,
         provider=Provider.GOOGLE,
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
     )
     assert_type(text, TextClient)
     assert_type(await text.generate("hello"), TextOutput)
@@ -58,7 +58,7 @@ async def check_create_client(modality: Modality) -> None:
 
 
 async def check_text_namespace() -> None:
-    model = "gemini-2.5-flash"
+    model = "gemini-3.5-flash-lite"
     assert_type(await celeste.text.generate("hello", model=model), TextOutput)
     assert_type(celeste.text.sync.generate("hello", model=model), TextOutput)
     assert_type(celeste.text.stream.generate("hello", model=model), TextStream)

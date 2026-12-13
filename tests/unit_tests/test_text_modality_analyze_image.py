@@ -68,7 +68,7 @@ def test_openresponses_init_request_includes_input_image_block(
 
 
 def test_google_init_request_includes_image_content_part() -> None:
-    client = _client(GoogleInteractionsTextClient, Provider.GOOGLE, "gemini-2.5-pro")
+    client = _client(GoogleInteractionsTextClient, Provider.GOOGLE, "gemini-3.8-flash")
 
     request = client._init_request(IMAGE_INPUT)
 

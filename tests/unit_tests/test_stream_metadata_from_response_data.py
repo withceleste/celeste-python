@@ -125,7 +125,7 @@ async def test_google_stream_builds_metadata_from_event_response_data() -> None:
         async_iter([event]),
         transform_output=lambda x, **_: x,
         stream_metadata={
-            "model": "gemini-2.5-pro",
+            "model": "gemini-3.8-flash",
             "provider": Provider.GOOGLE,
             "modality": Modality.TEXT,
         },
@@ -161,7 +161,7 @@ async def test_google_vertex_stream_builds_metadata_from_event_response_data() -
         async_iter([event]),
         transform_output=lambda x, **_: x,
         stream_metadata={
-            "model": "gemini-2.5-pro",
+            "model": "gemini-3.8-flash",
             "provider": Provider.GOOGLE,
             "modality": Modality.TEXT,
         },
@@ -180,7 +180,7 @@ async def test_google_vertex_stream_builds_metadata_from_event_response_data() -
 @pytest.mark.parametrize("with_usage", [False, True])
 async def test_vertex_model_version_is_independent_of_usage(with_usage: bool) -> None:
     usage = {"usageMetadata": {"promptTokenCount": 2}}
-    version = {"modelVersion": "gemini-2.5-flash-001"}
+    version = {"modelVersion": "served-version"}
     terminal = {
         **version,
         "candidates": [

@@ -149,13 +149,13 @@ def test_google_text_selects_backend_by_auth(
     client = create_client(
         Modality.TEXT,
         provider=Provider.GOOGLE,
-        model="gemini-2.5-flash",
         api_key=api_key,
         auth=auth,
         base_url="https://proxy.example.com",
     )
     assert isinstance(client, GoogleTextClient)
     assert type(client) is backend
+    assert client.model.id == "gemini-3.5-flash-lite"
     assert client.base_url == "https://proxy.example.com"
 
 
@@ -163,7 +163,7 @@ def test_selected_client_validates_and_copies_with_a_new_base_url() -> None:
     client = create_client(
         Modality.TEXT,
         provider=Provider.GOOGLE,
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         api_key="test",
     )
     validated = type(client).model_validate(

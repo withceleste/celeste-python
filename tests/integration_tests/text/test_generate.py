@@ -21,7 +21,7 @@ MODELS = [
 ]
 
 VERTEX_MODELS = [
-    (Provider.GOOGLE, "gemini-2.5-flash", "global"),
+    (Provider.GOOGLE, "gemini-3.5-flash-lite", "global"),
     (Provider.ANTHROPIC, "claude-haiku-4-5", "us-east5"),
     (Provider.MISTRAL, "mistral-small-2503", "us-central1"),
     (Provider.DEEPSEEK, "deepseek-ai/deepseek-v3.2-maas", "global"),

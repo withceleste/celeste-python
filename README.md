@@ -116,7 +116,7 @@ class User(BaseModel):
 
 # Model IDs
 anthropic_model_id = "claude-4-5-sonnet"
-google_model_id = "gemini-2.5-flash"
+google_model_id = "gemini-3.5-flash-lite"
 ```
 
 ```python
@@ -146,7 +146,7 @@ from google.genai import types
 
 client = genai.Client()
 response = await client.aio.models.generate_content(
-    model=gemini_model_id,
+    model=google_model_id,
     contents="Extract user info: John is 30",
     config=types.GenerateContentConfig(
         response_mime_type="application/json",
