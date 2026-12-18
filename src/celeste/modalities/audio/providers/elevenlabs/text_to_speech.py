@@ -22,17 +22,25 @@ from .client import ElevenLabsAudioClient
 from .parameters import ELEVENLABS_TEXT_TO_SPEECH_PARAMETER_MAPPERS
 
 
+def speech_artifact(data: bytes, output_format: str | None) -> AudioArtifact:
+    """Describe the actual audio format requested on the wire."""
+    mime = ElevenLabsTextToSpeechMixin._map_output_format_to_mime_type(output_format)
+    artifact = AudioArtifact(data=data, mime_type=mime)
+    if output_format:
+        parts = output_format.split("_")
+        if len(parts) > 1 and parts[1].isdigit():
+            artifact.metadata["sample_rate"] = int(parts[1])
+    return artifact
+
+
 class ElevenLabsTextToSpeechAudioStream(_ElevenLabsTextToSpeechStream, AudioStream):
     """ElevenLabs streaming for audio modality."""
 
     def _aggregate_content(self, chunks: list[AudioChunk]) -> AudioArtifact:
         """Aggregate audio content from chunks into AudioArtifact."""
         audio_bytes = b"".join(chunk.content for chunk in chunks if chunk.content)
-        output_format = self._parameters.get("output_format")
-        mime_type = ElevenLabsTextToSpeechMixin._map_output_format_to_mime_type(
-            output_format
-        )
-        return AudioArtifact(data=audio_bytes, mime_type=mime_type)
+        event = chunks[0].metadata["event_data"]
+        return speech_artifact(audio_bytes, event.get("output_format"))
 
 
 class ElevenLabsTextToSpeechAudioClient(
@@ -60,7 +68,7 @@ class ElevenLabsTextToSpeechAudioClient(
             msg = "No audio data in response"
             raise ValueError(msg)
 
-        return AudioArtifact(data=audio_bytes)
+        return speech_artifact(audio_bytes, response_data.get("output_format"))
 
     def _stream_class(self) -> type[AudioStream]:
         """Return the Stream class for this provider."""

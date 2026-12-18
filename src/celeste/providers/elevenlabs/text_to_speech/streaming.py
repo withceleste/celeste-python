@@ -10,7 +10,7 @@ class ElevenLabsTextToSpeechStream:
     - _parse_chunk_content(event_data) - Extract audio bytes from event
 
     ElevenLabs streams raw binary audio, not JSON SSE events.
-    The mixin client yields {"data": chunk} for each binary chunk.
+    Binary chunks carry the output format used in the request URL.
 
     Modality streams call super() methods which resolve to this via MRO.
     """

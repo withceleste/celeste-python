@@ -10,6 +10,7 @@ from celeste.utils import detect_mime_type
 from . import config
 
 _MIME_TO_EXT: dict[str, str] = {
+    AudioMimeType.AAC: "aac",
     AudioMimeType.FLAC: "flac",
     AudioMimeType.MP3: "mp3",
     AudioMimeType.M4A: "m4a",
