@@ -20,6 +20,18 @@ class VoiceMapper[Content](FieldMapper[Content]):
     field = "audio.output.voice"
 
 
+def audio_format(value: str) -> dict[str, Any]:
+    """Resolve a MIME string to the codec and sample rate used by the session."""
+    mime, rate = split_sample_rate(value)
+    if rate is None:
+        rate = (
+            8000
+            if mime in (AudioMimeType.PCMU, AudioMimeType.PCMA)
+            else DEFAULT_AUDIO_FORMAT["rate"]
+        )
+    return {"type": mime, "rate": rate}
+
+
 class AudioFormatMapper[Content](ParameterMapper[Content]):
     """Map audio_format to OpenAI audio.format field, shared by input and output."""
 
@@ -28,14 +40,7 @@ class AudioFormatMapper[Content](ParameterMapper[Content]):
     ) -> dict[str, Any]:
         """Transform audio_format into provider request."""
         if isinstance(value, str):
-            mime, rate = split_sample_rate(value)
-            if rate is None:
-                rate = (
-                    8000
-                    if mime in (AudioMimeType.PCMU, AudioMimeType.PCMA)
-                    else DEFAULT_AUDIO_FORMAT["rate"]
-                )
-            value = {"type": mime, "rate": rate}
+            value = audio_format(value)
         value = self._validate_value(value, model)
         if value is not None:
             request.setdefault("audio", {})["format"] = value
