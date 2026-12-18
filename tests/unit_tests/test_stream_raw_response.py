@@ -1,5 +1,6 @@
 """Streaming requests and raw responses preserve complete billing usage."""
 
+import pytest
 from pydantic import SecretStr
 
 from celeste.auth import AuthHeader
@@ -106,12 +107,23 @@ async def test_openresponses_stream_unwraps_completed_response() -> None:
     assert stream.output.usage.input_tokens == 100
 
 
-async def test_chatcompletions_stream_keeps_terminal_usage_event() -> None:
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [(None, None), ({"reasoning_tokens": 0}, 0), ({"reasoning_tokens": 8}, 8)],
+)
+async def test_chatcompletions_stream_keeps_terminal_usage_event(
+    details: dict[str, int] | None, expected: int | None
+) -> None:
     final_chunk = {
         "id": "chatcmpl-01",
         "object": "chat.completion.chunk",
         "choices": [],
-        "usage": {"prompt_tokens": 50, "completion_tokens": 10, "total_tokens": 60},
+        "usage": {
+            "prompt_tokens": 50,
+            "completion_tokens": 10,
+            "completion_tokens_details": details,
+            "total_tokens": 60,
+        },
     }
     events = [
         {
@@ -126,6 +138,7 @@ async def test_chatcompletions_stream_keeps_terminal_usage_event() -> None:
         pass
 
     assert stream.output.metadata["raw_response"] == final_chunk
-    # Typed usage unchanged for single-terminal-event protocols.
     assert stream.output.usage.input_tokens == 50
     assert stream.output.usage.output_tokens == 10
+    assert stream.output.usage.reasoning_tokens == expected
+    assert stream.output.usage.total_tokens == 60
