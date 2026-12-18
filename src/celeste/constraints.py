@@ -5,7 +5,7 @@ import re
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar, get_args, get_origin
 
-from pydantic import BaseModel, Field, computed_field, field_serializer
+from pydantic import BaseModel, Field, computed_field, field_serializer, field_validator
 
 from celeste.artifacts import (
     AudioArtifact,
@@ -28,7 +28,24 @@ from celeste.types import OutputSchema
 class Constraint(BaseModel, ABC):
     """Base constraint for parameter validation."""
 
+    _types: ClassVar[dict[str, type["Constraint"]]] = {}
     description: str | None = None
+
+    def __init_subclass__(cls) -> None:
+        """Index concrete constraints by the type tag used in model JSON."""
+        super().__init_subclass__()
+        if not cls.__name__.startswith("_"):
+            cls._types[cls.__name__] = cls
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Constraint":
+        """Restore the concrete validator named by a serialized constraint."""
+        name = data.get("type")
+        constraint = cls._types.get(name) if isinstance(name, str) else None
+        if constraint is None:
+            msg = f"Unknown constraint type: {name!r}"
+            raise ValueError(msg)
+        return constraint.model_validate(data)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -410,6 +427,17 @@ class ToolSupport(Constraint):
 
     tools: list[type[Tool]]
     custom_tools: bool = True
+
+    @field_validator("tools", mode="before")
+    @classmethod
+    def _restore_tools(cls, value: object) -> object:
+        """Resolve serialized tool names to the same classes used for validation."""
+        if not isinstance(value, list):
+            return value
+        tools = {tool.__name__: tool for tool in Tool.__subclasses__()}
+        return [
+            tools.get(item, item) if isinstance(item, str) else item for item in value
+        ]
 
     @field_serializer("tools")
     @classmethod

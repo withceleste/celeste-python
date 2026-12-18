@@ -1,6 +1,6 @@
 """Models and model registry for Celeste."""
 
-from pydantic import BaseModel, Field, SerializeAsAny, computed_field
+from pydantic import BaseModel, Field, SerializeAsAny, computed_field, field_validator
 
 from celeste.constraints import Constraint
 from celeste.core import InputType, Modality, Operation, Provider
@@ -24,6 +24,17 @@ class Model(BaseModel):
             "not a claim about the upstream vendor's capability."
         ),
     )
+
+    @field_validator("parameter_constraints", mode="before")
+    @classmethod
+    def _restore_constraints(cls, value: object) -> object:
+        """Restore serialized constraints and keep existing instances intact."""
+        if not isinstance(value, dict):
+            return value
+        return {
+            key: Constraint.from_dict(item) if isinstance(item, dict) else item
+            for key, item in value.items()
+        }
 
     @property
     def supported_parameters(self) -> set[str]:

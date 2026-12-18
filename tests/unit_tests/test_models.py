@@ -6,8 +6,10 @@ import pytest
 
 import celeste.models as models_module
 from celeste import Modality, Model, Operation, Provider
-from celeste.constraints import Str
+from celeste.constraints import Range, Str, ToolSupport
+from celeste.exceptions import ConstraintViolationError
 from celeste.models import get_model, list_models, register_models
+from celeste.tools import WebSearch
 
 
 def model(
@@ -119,3 +121,15 @@ def test_get_model_distinguishes_providers_and_warns_when_ambiguous() -> None:
     assert get_model("missing", Provider.OPENAI) is None
     with pytest.warns(UserWarning, match="found in multiple providers"):
         assert get_model("shared").provider is Provider.OPENAI  # type: ignore[union-attr]
+
+
+def test_model_json_restores_validators_and_tools() -> None:
+    original = model("saved")
+    original.parameter_constraints = {
+        "temperature": Range(min=0, max=1),
+        "tools": ToolSupport(tools=[WebSearch]),
+    }
+    restored = Model.model_validate_json(original.model_dump_json())
+    assert restored == original
+    with pytest.raises(ConstraintViolationError):
+        restored.parameter_constraints["temperature"](2)
