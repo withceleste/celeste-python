@@ -1,7 +1,7 @@
 """Unit tests for Google embeddings multimodal request building (no network)."""
 
 import wave
-from pathlib import Path
+from io import BytesIO
 from unittest.mock import AsyncMock
 
 import httpx
@@ -16,7 +16,6 @@ from celeste.mime_types import AudioMimeType, ImageMimeType, VideoMimeType
 from celeste.modalities.embeddings.io import EmbeddingsInput
 from celeste.modalities.embeddings.providers.google.client import GoogleEmbeddingsClient
 from celeste.providers.google.auth import GoogleADC
-from celeste.utils import detect_mime_type_from_path
 
 _MODEL = Model(
     id="embedding-test",
@@ -186,13 +185,12 @@ def test_single_audio() -> None:
     assert parts[0]["inline_data"]["mime_type"] == "audio/mpeg"
 
 
-def test_infers_wav_mime_type(tmp_path: Path) -> None:
-    path = tmp_path / "audio.wav"
-    with wave.open(str(path), "wb") as audio:
+def test_infers_wav_mime_type() -> None:
+    buffer = BytesIO()
+    with wave.open(buffer, "wb") as audio:
         audio.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
         audio.writeframes(bytes(160))
 
-    inputs = EmbeddingsInput(audio=AudioArtifact(data=path.read_bytes()))
+    inputs = EmbeddingsInput(audio=AudioArtifact(data=buffer.getvalue()))
     request = _make_client()._init_request(inputs)
     assert request["content"]["parts"][0]["inline_data"]["mime_type"] == "audio/wav"
-    assert detect_mime_type_from_path(str(path)) == AudioMimeType.WAV

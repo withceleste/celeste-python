@@ -16,7 +16,11 @@ from celeste.mime_types import (
 FILETYPE_MIME_TYPES: dict[str, MimeType] = {
     mime.value: mime
     for mime in (*ImageMimeType, *VideoMimeType, *AudioMimeType, *DocumentMimeType)
-} | {"audio/x-wav": AudioMimeType.WAV}
+} | {
+    "audio/x-aiff": AudioMimeType.AIFF,
+    "audio/x-flac": AudioMimeType.FLAC,
+    "audio/x-wav": AudioMimeType.WAV,
+}
 
 
 def detect_mime_type(data: bytes) -> MimeType | None:
