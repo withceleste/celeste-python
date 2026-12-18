@@ -30,6 +30,15 @@ class Model(BaseModel):
         """Compute supported parameter names from parameter_constraints."""
         return set(self.parameter_constraints.keys())
 
+    def supports(self, modality: Modality, operation: Operation | None = None) -> bool:
+        """Check declared capabilities, leaving uncatalogued models unrestricted."""
+        if not self.operations:
+            return True
+        operations = self.operations.get(modality)
+        return operations is not None and (
+            operation is None or not operations or operation in operations
+        )
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def optional_input_types(self) -> set[InputType]:
@@ -91,7 +100,7 @@ def register_models(
                 f"'{registered.display_name}' vs '{model.display_name}'"
             )
 
-        # Update constraints
+        registered.streaming |= model.streaming
         registered.parameter_constraints.update(model.parameter_constraints)
 
         # Merge model's pre-existing operations
