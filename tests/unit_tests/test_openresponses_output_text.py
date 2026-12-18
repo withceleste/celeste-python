@@ -1,4 +1,4 @@
-"""OpenResponses text joins every message, with citations offset into the joined text."""
+"""OpenResponses text, citations and finish reasons in unary and streaming mode."""
 
 from collections.abc import AsyncIterator
 from typing import Any
@@ -52,6 +52,24 @@ async def test_unary_and_stream_join_every_message_with_shifted_citations() -> N
     assert grounding is not None
     citation = grounding.citations[0]
     assert content[citation.start : citation.end] == "Python 3.12"
+
+
+def test_completed_function_call_without_a_message() -> None:
+    response = {
+        "status": "completed",
+        "output": [
+            {"type": "function_call", "status": "completed", "name": "get_time"}
+        ],
+    }
+    client = object.__new__(OpenResponsesTextClient)
+    stream = object.__new__(OpenResponsesTextStream)
+    event = {"type": "response.completed", "response": response}
+
+    streamed = stream._parse_chunk_finish_reason(event)
+    assert streamed is not None
+    assert (
+        client._parse_finish_reason(response).reason == streamed.reason == "completed"
+    )
 
 
 async def _events_with_empty_output() -> AsyncIterator[dict[str, Any]]:

@@ -125,10 +125,7 @@ class OpenResponsesClient(APIMixin):
             details = response_data.get("incomplete_details") or {}
             return FinishReason(reason=details.get("reason") or "incomplete")
         if status == "completed":
-            output_items = response_data.get("output", [])
-            for item in output_items:
-                if item.get("type") == "message" and item.get("status") == "completed":
-                    return FinishReason(reason="completed")
+            return FinishReason(reason="completed")
         return FinishReason(reason=None)
 
     def _build_metadata(self, response_data: dict[str, Any]) -> dict[str, Any]:
