@@ -7,7 +7,7 @@ from asgiref.sync import async_to_sync
 from celeste.client import ModalityClient
 from celeste.constraints import ImagesConstraint
 from celeste.core import InputType, Modality
-from celeste.messages import media_types, message_parts
+from celeste.messages import media_types
 from celeste.tools import ToolResult, rehydrate_tools
 from celeste.types import (
     AudioContent,
@@ -134,8 +134,8 @@ class TextClient(
             images = [
                 part.image
                 for message in messages or []
-                if isinstance(message, Message)
-                for part in message_parts(message.content)
+                if isinstance(message, Message) and isinstance(message.content, list)
+                for part in message.content
                 if isinstance(part, ImagePart)
             ]
             if image is not None:
