@@ -39,7 +39,7 @@ class Usage(BaseModel):
 class Output[Content](BaseModel):
     """Base output class with generic content type."""
 
-    model_config = ConfigDict(ser_json_bytes="base64")
+    model_config = ConfigDict(ser_json_bytes="base64", val_json_bytes="base64")
 
     content: Content
     usage: Usage = Field(default_factory=Usage)

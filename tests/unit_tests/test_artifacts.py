@@ -184,3 +184,20 @@ async def test_bfl_download_supplies_bytes_for_topaz_upscale() -> None:
         )
         assert isinstance(result.content, ImageArtifact)
         assert result.content.url == "https://cdn.test/upscaled"
+
+
+def test_artifact_restores_binary_data_and_mime_type() -> None:
+    original = Artifact(data=b"\xff\x00", mime_type=ImageMimeType.PNG)
+    restored = Artifact.model_validate_json(original.model_dump_json())
+    assert restored.data == original.data
+    assert restored.mime_type is ImageMimeType.PNG
+
+
+def test_artifact_rejects_corrupt_base64() -> None:
+    with pytest.raises(ValidationError):
+        AudioArtifact.model_validate_json('{"data":"YWJj!!!!"}')
+
+
+def test_blank_path_leaves_remote_url_usable() -> None:
+    image = ImageArtifact(url="https://example.com/image.png", path="  ")
+    assert build_data_url(image) == image.url

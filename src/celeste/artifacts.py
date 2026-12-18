@@ -21,10 +21,10 @@ from pydantic import (
 from celeste.auth import Authentication
 from celeste.http import download_bytes
 from celeste.mime_types import (
+    ApplicationMimeType,
     AudioMimeType,
     DocumentMimeType,
     ImageMimeType,
-    MimeType,
     VideoMimeType,
 )
 from celeste.providers import resolve_download
@@ -61,7 +61,14 @@ class Artifact(BaseModel):
     url: str | None = None
     data: bytes | None = None
     path: str | None = None
-    mime_type: MimeType | None = None
+    mime_type: (
+        ApplicationMimeType
+        | ImageMimeType
+        | VideoMimeType
+        | AudioMimeType
+        | DocumentMimeType
+        | None
+    ) = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     _download: _Download = PrivateAttr(default_factory=_Download)
 
@@ -70,7 +77,10 @@ class Artifact(BaseModel):
     def decode_base64_data(cls, v: bytes | str | None) -> bytes | None:
         """Decode base64 string to bytes when constructing from JSON."""
         if isinstance(v, str):
-            return base64.b64decode(v)
+            # Some image responses contain empty, padding-only parts.
+            if not v.strip().strip("="):
+                return b""
+            return base64.b64decode(v, validate=True)
         return v
 
     @field_serializer("data", when_used="json")
@@ -97,7 +107,7 @@ class Artifact(BaseModel):
         """
         if self.data:
             return self.data
-        if self.path:
+        if self.path and self.path.strip():
             with open(self.path, "rb") as f:
                 return f.read()
         msg = "Artifact must have data or path to get bytes"

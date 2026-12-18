@@ -56,7 +56,12 @@ def detect_mime_type_from_path(path: str) -> MimeType | None:
 
 def build_data_url(artifact: Artifact) -> str:
     """Return a remote URL or encode local artifact content as a data URL."""
-    if artifact.url and not artifact.data and not artifact.path:
+    if (
+        artifact.url
+        and artifact.url.strip()
+        and not artifact.data
+        and not (artifact.path or "").strip()
+    ):
         return artifact.url
 
     data = artifact.get_bytes()
