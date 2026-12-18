@@ -1,8 +1,7 @@
 """DeepSeek Chat API client mixin."""
 
-from typing import Any, ClassVar
+from typing import ClassVar
 
-from celeste.core import UsageField
 from celeste.protocols.chatcompletions import ChatCompletionsClient
 from celeste.providers.google.auth import GoogleADC
 
@@ -10,12 +9,7 @@ from . import config
 
 
 class DeepSeekChatClient(ChatCompletionsClient):
-    """Mixin for DeepSeek Chat API capabilities.
-
-    Inherits shared Chat Completions implementation. Overrides:
-    - _build_url() - Vertex AI endpoint routing
-    - map_usage_fields() - Extended usage fields (cached_tokens, reasoning_tokens)
-    """
+    """DeepSeek Chat Completions with Vertex AI endpoint routing."""
 
     _default_base_url: ClassVar[str] = config.BASE_URL
 
@@ -38,24 +32,6 @@ class DeepSeekChatClient(ChatCompletionsClient):
             vertex_path = vertex_url.removeprefix(self.auth.get_vertex_base_url())
             return f"{self.base_url.rstrip('/')}{vertex_path}"
         return super()._build_url(endpoint, streaming)
-
-    @staticmethod
-    def map_usage_fields(usage_data: dict[str, Any]) -> dict[str, int | float | None]:
-        """Map DeepSeek usage fields to unified names.
-
-        Shared by client and streaming across all capabilities.
-        """
-        prompt_tokens_details = usage_data.get("prompt_tokens_details") or {}
-        completion_tokens_details = usage_data.get("completion_tokens_details") or {}
-        return {
-            UsageField.INPUT_TOKENS: usage_data.get("prompt_tokens"),
-            UsageField.OUTPUT_TOKENS: usage_data.get("completion_tokens"),
-            UsageField.TOTAL_TOKENS: usage_data.get("total_tokens"),
-            UsageField.CACHED_TOKENS: prompt_tokens_details.get("cached_tokens"),
-            UsageField.REASONING_TOKENS: completion_tokens_details.get(
-                "reasoning_tokens"
-            ),
-        }
 
 
 __all__ = ["DeepSeekChatClient"]

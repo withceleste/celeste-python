@@ -104,11 +104,15 @@ class ChatCompletionsClient(APIMixin):
         Shared by client and streaming across all capabilities.
         """
         prompt_tokens_details = usage_data.get("prompt_tokens_details") or {}
+        completion_tokens_details = usage_data.get("completion_tokens_details") or {}
         return {
             UsageField.INPUT_TOKENS: usage_data.get("prompt_tokens"),
             UsageField.OUTPUT_TOKENS: usage_data.get("completion_tokens"),
             UsageField.TOTAL_TOKENS: usage_data.get("total_tokens"),
             UsageField.CACHED_TOKENS: prompt_tokens_details.get("cached_tokens"),
+            UsageField.REASONING_TOKENS: completion_tokens_details.get(
+                "reasoning_tokens"
+            ),
         }
 
     def _parse_content(self, response_data: dict[str, Any]) -> Any:
