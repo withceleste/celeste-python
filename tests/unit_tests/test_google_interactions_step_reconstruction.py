@@ -4,12 +4,17 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
+from celeste.exceptions import ValidationError
+from celeste.modalities.text.io import TextInput
 from celeste.modalities.text.providers.google.interactions import (
+    GoogleInteractionsTextClient,
     GoogleInteractionsTextStream,
 )
 from celeste.providers.google.interactions.streaming import reconstruct_steps
 from celeste.providers.google.interactions.tools import tool_calls_from_steps
-from celeste.types import ToolActivity, ToolActivityStatus
+from celeste.types import Message, Role, ToolActivity, ToolActivityStatus
 from tests.unit_tests.conftest import async_iter
 
 
@@ -241,3 +246,86 @@ def test_step_without_stop_is_dropped() -> None:
     ]
 
     assert reconstruct_steps(events) == []
+
+
+def test_reconstruction_is_repeatable_and_uses_index_order() -> None:
+    events = [
+        {
+            "index": 0,
+            "event_type": "step.start",
+            "step": {"type": "thought", "summary": [{"type": "text", "text": "A"}]},
+        },
+        {
+            "index": 1,
+            "event_type": "step.start",
+            "step": {"type": "model_output", "content": []},
+        },
+        {
+            "index": 0,
+            "event_type": "step.delta",
+            "delta": {"type": "thought_summary", "content": {"text": "B"}},
+        },
+        {
+            "index": 1,
+            "event_type": "step.delta",
+            "delta": {"type": "text", "text": "OK"},
+        },
+        {"index": 1, "event_type": "step.stop"},
+        {"index": 0, "event_type": "step.stop"},
+    ]
+    for _ in range(2):
+        thought, answer = reconstruct_steps(events)
+        assert thought["summary"][0]["text"] == "AB"
+        assert answer["content"][0]["text"] == "OK"
+
+
+async def test_terminal_interaction_retains_tool_calls_without_deltas() -> None:
+    call = {"type": "function_call", "name": "lookup", "id": "a", "arguments": {}}
+    final = {"status": "requires_action", "steps": [call]}
+    stream = GoogleInteractionsTextStream(
+        async_iter([{"event_type": "interaction.completed", "interaction": final}])
+    )
+    async for _ in stream:
+        pass
+    assert [tool.id for tool in stream.output.tool_calls] == ["a"]
+
+
+def test_invalid_streamed_tool_arguments_use_celeste_validation_error() -> None:
+    with pytest.raises(ValidationError):
+        reconstruct_steps(
+            [
+                {
+                    "index": 0,
+                    "event_type": "step.start",
+                    "step": {"type": "function_call", "name": "lookup"},
+                },
+                {
+                    "index": 0,
+                    "event_type": "step.delta",
+                    "delta": {"type": "arguments_delta", "arguments": "{"},
+                },
+                {"index": 0, "event_type": "step.stop"},
+            ]
+        )
+
+
+def test_native_replay_keeps_text_around_search_and_standalone_suggestions() -> None:
+    steps = [
+        {"type": "model_output", "content": [{"type": "text", "text": "Searching."}]},
+        {"type": "google_search_call", "id": "search"},
+        {
+            "type": "google_search_result",
+            "call_id": "search",
+            "result": [{"search_suggestions": "<div/>"}],
+        },
+        {"type": "model_output", "content": [{"type": "text", "text": "Done."}]},
+    ]
+    client = object.__new__(GoogleInteractionsTextClient)
+    grounding = client._parse_grounding({"steps": steps})
+    assert grounding is not None
+    assert grounding.search_entry_point == "<div/>"
+    _, signature = client._parse_reasoning({"steps": steps})
+    message = Message(
+        role=Role.ASSISTANT, content="Searching.Done.", signature=signature
+    )
+    assert client._init_request(TextInput(messages=[message]))["input"] == steps

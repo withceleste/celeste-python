@@ -1,9 +1,15 @@
 """Google text client (Interactions API — default path for API-key auth)."""
 
+from functools import cached_property
 from typing import Any
 
 from celeste.grounding import Grounding
-from celeste.messages import content_to_text, message_parts, request_messages
+from celeste.messages import (
+    content_to_text,
+    message_parts,
+    request_messages,
+    require_part,
+)
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.interactions.client import (
     GoogleInteractionsClient as GoogleInteractionsMixin,
@@ -13,7 +19,7 @@ from celeste.providers.google.interactions.streaming import (
     reconstruct_steps,
 )
 from celeste.providers.google.interactions.tools import (
-    is_native_replay_step,
+    replay_steps,
     tool_calls_from_steps,
 )
 from celeste.providers.google.utils import build_content_part
@@ -75,27 +81,28 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
         """Include every step event, even those that produced no chunk."""
         return self._step_events
 
+    @cached_property
+    def steps(self) -> list[dict[str, Any]]:
+        """Reconstruct the completed interaction once for all output fields."""
+        return reconstruct_steps(self._step_events)
+
     def _aggregate_grounding(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> Grounding | None:
         """Aggregate grounding from the reconstructed steps."""
-        return map_grounding_interactions(reconstruct_steps(raw_events))
+        return map_grounding_interactions(self.steps)
 
     def _aggregate_tool_calls(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> list[ToolCall]:
         """Extract tool calls from the reconstructed steps."""
-        return tool_calls_from_steps(reconstruct_steps(raw_events))
+        return tool_calls_from_steps(self.steps)
 
     def _aggregate_signature(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Extract signature-carrying steps from reconstructed steps."""
-        return [
-            step
-            for step in reconstruct_steps(raw_events)
-            if is_native_replay_step(step)
-        ]
+        return replay_steps(self.steps)
 
 
 class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
@@ -138,6 +145,7 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
         ):
             if msg.role in {Role.SYSTEM, Role.DEVELOPER}:
                 for part in message_parts(msg.content):
+                    require_part("Google system instructions", part, (TextPart,))
                     if isinstance(part, TextPart):
                         system_texts.append(part.text)
                 continue
@@ -156,8 +164,13 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
                 continue
 
             turn_type = "model_output" if msg.role == Role.ASSISTANT else "user_input"
-            for sig_block in msg.signature or []:
-                turns.append(sig_block)
+            if msg.signature:
+                turns.extend(msg.signature)
+                if any(
+                    step.get("type") in {"model_output", "function_call"}
+                    for step in msg.signature
+                ):
+                    continue
             content_parts = content_to_parts(msg.content)
             if content_parts:
                 turns.append({"type": turn_type, "content": content_parts})
@@ -200,18 +213,14 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
         """Parse thought steps and signature-carrying steps from Google response."""
         steps = response_data.get("steps", [])
         reasoning_parts: list[str] = []
-        signature_blocks: list[dict[str, Any]] = []
         for step in steps:
-            if not is_native_replay_step(step):
-                continue
-            signature_blocks.append(step)
             if step.get("type") != "thought":
                 continue
             for part in step.get("summary", []) or []:
                 if part.get("type") == "text" and part.get("text"):
                     reasoning_parts.append(part["text"])
         text = "\n".join(reasoning_parts) if reasoning_parts else None
-        return text, signature_blocks
+        return text, replay_steps(steps)
 
     def _parse_grounding(self, response_data: dict[str, Any]) -> Grounding | None:
         """Extract Google grounding from google_search steps and text annotations."""

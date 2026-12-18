@@ -150,7 +150,7 @@ def map_grounding_interactions(steps: list[dict[str, Any]]) -> Grounding | None:
                 )
             offset += len(part_text)
 
-    if not queries and not sources and not citations:
+    if not queries and not sources and not citations and not search_entry_point:
         return None
 
     return Grounding(

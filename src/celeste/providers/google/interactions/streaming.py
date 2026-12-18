@@ -1,17 +1,24 @@
 """Google Interactions SSE parsing for streaming."""
 
-import json
+from copy import deepcopy
 from typing import Any, ClassVar
 
 from celeste.io import FinishReason
+from celeste.tools import _parse_tool_arguments
 
 from .client import GoogleInteractionsClient
 
 
 def reconstruct_steps(raw_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Rebuild completed steps from step.start/step.delta/step.stop events."""
+    if raw_events and raw_events[-1].get("event_type") == "interaction.completed":
+        interaction = raw_events[-1].get("interaction") or {}
+        final = interaction.get("steps")
+        if isinstance(final, list) and final:
+            return final
+
     pending: dict[int, dict[str, Any]] = {}
-    steps: list[dict[str, Any]] = []
+    steps: dict[int, dict[str, Any]] = {}
 
     for event in raw_events:
         index = event.get("index")
@@ -20,24 +27,30 @@ def reconstruct_steps(raw_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
         event_type = event.get("event_type")
         if event_type == "step.start":
-            pending[index] = dict(event.get("step") or {})
+            pending[index] = deepcopy(event.get("step") or {})
         elif event_type == "step.delta":
             step = pending.setdefault(index, {})
             delta = event.get("delta") or {}
             delta_type = delta.get("type")
-            if delta_type == "text":
-                content = step.setdefault("content", [{"type": "text", "text": ""}])
-                content[0]["text"] += delta.get("text") or ""
-            elif delta_type == "text_annotation_delta":
-                content = step.setdefault("content", [{"type": "text", "text": ""}])
-                annotations = content[0].setdefault("annotations", [])
-                annotations.extend(delta.get("annotations") or [])
+            if delta_type in {"text", "text_annotation_delta"}:
+                content = step.setdefault("content", [])
+                if not content:
+                    content.append({"type": "text", "text": ""})
+                part = content[0]
+                if delta_type == "text":
+                    part["text"] = part.get("text", "") + (delta.get("text") or "")
+                else:
+                    part.setdefault("annotations", []).extend(
+                        delta.get("annotations") or []
+                    )
             elif delta_type == "arguments_delta":
                 step["_arguments_json"] = step.get("_arguments_json", "") + (
                     delta.get("arguments") or ""
                 )
             elif delta_type == "thought_summary":
-                summary = step.setdefault("summary", [{"type": "text", "text": ""}])
+                summary = step.setdefault("summary", [])
+                if not summary:
+                    summary.append({"type": "text", "text": ""})
                 summary[0]["text"] += (delta.get("content") or {}).get("text") or ""
             elif delta_type == "thought_signature":
                 step["signature"] = step.get("signature", "") + (
@@ -57,10 +70,12 @@ def reconstruct_steps(raw_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 continue
             raw_arguments = step.pop("_arguments_json", None)
             if raw_arguments is not None:
-                step["arguments"] = json.loads(raw_arguments)
-            steps.append(step)
+                step["arguments"] = _parse_tool_arguments(
+                    raw_arguments, name=step.get("name", "")
+                )
+            steps[index] = step
 
-    return steps
+    return [steps[index] for index in sorted(steps)]
 
 
 class GoogleInteractionsStream:
