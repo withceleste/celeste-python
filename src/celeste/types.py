@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, SerializeAsAny
 
 from celeste.artifacts import (
     AudioArtifact,
@@ -17,12 +17,21 @@ type JsonValue = (
     str | int | float | bool | dict[str, JsonValue] | list[JsonValue] | None
 )
 
+
+def _decision_image(value: object) -> object:
+    """Only decode complete image records from otherwise arbitrary JSON objects."""
+    if isinstance(value, dict) and value.keys() != ImageArtifact.model_fields.keys():
+        msg = "Expected a serialized image artifact"
+        raise ValueError(msg)
+    return value
+
+
 type DecisionValue = (
     str
     | int
     | float
     | bool
-    | ImageArtifact
+    | Annotated[ImageArtifact, BeforeValidator(_decision_image)]
     | dict[str, DecisionValue]
     | list[DecisionValue]
     | None
