@@ -95,13 +95,10 @@ class APIMixin(ABC):
         self, extra_headers: dict[str, str] | None = None
     ) -> dict[str, str]:
         """Build standard JSON request headers with auth."""
-        headers = {
-            **(await self.auth.aget_headers()),
-            "Content-Type": ApplicationMimeType.JSON,
-        }
-        if extra_headers:
-            headers.update(extra_headers)
-        return headers
+        headers = self._merge_headers(
+            {"Content-Type": ApplicationMimeType.JSON}, extra_headers
+        )
+        return {**(await self.auth.aget_headers()), **headers}
 
     @staticmethod
     def _merge_headers(
@@ -112,9 +109,13 @@ class APIMixin(ABC):
 
         User-provided headers take precedence over provider defaults.
         """
-        if extra_headers:
-            return {**headers, **extra_headers}
-        return headers
+        if not extra_headers:
+            return headers
+        merged = headers.copy()
+        names = {name.lower(): name for name in headers}
+        for name, value in extra_headers.items():
+            merged[names.setdefault(name.lower(), name)] = value
+        return merged
 
     @staticmethod
     def _deep_merge(
