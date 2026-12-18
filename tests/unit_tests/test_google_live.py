@@ -421,10 +421,16 @@ async def test_live_write_failure_unblocks_the_reader() -> None:
             return [{"setupComplete": {}}]
         raise OSError("write failed")
 
-    ws = WebSocket(fail_after_setup)
-    with transport(ws), pytest.raises(OSError, match="write failed"):
+    class BrokenSocket(WebSocket):
+        async def close(self) -> None:
+            await super().close()
+            raise OSError("close failed")
+
+    ws = BrokenSocket(fail_after_setup)
+    with transport(ws), pytest.raises(OSError, match="write failed") as error:
         async with asyncio.timeout(2), client().connect() as stream:
             await stream.send("Hello")
             async for _ in stream:
                 pass
     assert ws.closed
+    assert error.value.__notes__ == ["WebSocket close also failed: close failed"]

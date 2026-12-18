@@ -21,7 +21,10 @@ async def websocket_sender(
             await send()
         except Exception as exc:
             failure = exc
-            await ws.close()
+            try:
+                await ws.close()
+            except Exception as close_error:
+                exc.add_note(f"WebSocket close also failed: {close_error}")
 
     sender = asyncio.create_task(write())
     try:
