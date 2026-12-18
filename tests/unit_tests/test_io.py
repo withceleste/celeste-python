@@ -18,6 +18,20 @@ from celeste.constraints import (
 )
 from celeste.core import InputType
 from celeste.io import _extract_input_type, get_constraint_input_type
+from celeste.modalities.audio import AudioChunk
+from celeste.modalities.live import LiveChunk
+
+
+@pytest.mark.parametrize("chunk_type", [AudioChunk, LiveChunk])
+def test_audio_bytes_survive_json_round_trip(
+    chunk_type: type[AudioChunk] | type[LiveChunk],
+) -> None:
+    audio = b"\xff\xfb\x90\x64"
+    chunk = chunk_type(content=audio)
+
+    restored = chunk_type.model_validate_json(chunk.model_dump_json())
+
+    assert restored.content == audio
 
 
 @pytest.mark.parametrize(
