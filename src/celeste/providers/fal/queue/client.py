@@ -36,10 +36,10 @@ class FalQueueClient(APIMixin):
         **parameters: Any,
     ) -> dict[str, Any]:
         """Submit to fal queue, poll until COMPLETED, return result payload."""
-        headers = {
-            **(await self._json_headers(extra_headers)),
-            "Accept": ApplicationMimeType.JSON,
-        }
+        headers = self._merge_headers(
+            {**(await self._json_headers()), "Accept": ApplicationMimeType.JSON},
+            extra_headers,
+        )
 
         if endpoint is None:
             endpoint = config.FalQueueEndpoint.RUN
@@ -75,7 +75,7 @@ class FalQueueClient(APIMixin):
                 raise TimeoutError(msg)
 
             poll_response = await self.http_client.get(
-                status_url,
+                self._queue_url(status_url),
                 headers=poll_headers,
             )
             self._handle_error_response(poll_response)
@@ -84,7 +84,7 @@ class FalQueueClient(APIMixin):
 
             if status == "COMPLETED":
                 result_response = await self.http_client.get(
-                    response_url,
+                    self._queue_url(response_url),
                     headers=poll_headers,
                 )
                 self._handle_error_response(result_response)

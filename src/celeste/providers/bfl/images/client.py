@@ -47,10 +47,10 @@ class BFLImagesClient(APIMixin):
         2. Poll polling_url until Ready/Failed
         3. Return response with _submit_metadata for usage parsing
         """
-        headers = {
-            **(await self._json_headers(extra_headers)),
-            "Accept": ApplicationMimeType.JSON,
-        }
+        headers = self._merge_headers(
+            {**(await self._json_headers()), "Accept": ApplicationMimeType.JSON},
+            extra_headers,
+        )
 
         if endpoint is None:
             endpoint = config.BFLImagesEndpoint.CREATE_IMAGE
@@ -85,7 +85,7 @@ class BFLImagesClient(APIMixin):
                 raise TimeoutError(msg)
 
             poll_response = await self.http_client.get(
-                polling_url,
+                self._queue_url(polling_url),
                 headers=poll_headers,
             )
 

@@ -82,6 +82,12 @@ class APIMixin(ABC):
         base = self.base_url if self.base_url is not None else self._default_base_url
         return f"{base.rstrip('/')}{endpoint}"
 
+    def _queue_url(self, url: str) -> str:
+        """Route queue links through an explicit base URL exactly once."""
+        if self.base_url is None or url.startswith(self.base_url.rstrip("/") + "/"):
+            return url
+        return self._build_url(httpx.URL(url).raw_path.decode("ascii"))
+
     @staticmethod
     def map_usage_fields(usage_data: dict[str, Any]) -> RawUsage:
         """Map provider usage fields to unified names; none by default."""
