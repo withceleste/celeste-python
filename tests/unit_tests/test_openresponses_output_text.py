@@ -8,7 +8,7 @@ from celeste.modalities.text.protocols.openresponses.client import (
     OpenResponsesTextStream,
 )
 from celeste.modalities.text.providers.openai.client import OpenAITextStream
-from celeste.protocols.openresponses.tools import native_replay_output
+from celeste.protocols.openresponses.tools import native_replay_output, parse_tool_calls
 from tests.unit_tests.conftest import async_iter
 
 COMMENTARY = "I'll search. "
@@ -141,6 +141,25 @@ def test_replay_preserves_callers_but_drops_partial_calls() -> None:
         "call_id": "a",
         "caller": {"type": "program", "caller_id": "p"},
     }
+    assert native_replay_output({"output": [call]}) == [call]
     partial = {"type": "function_call", "call_id": "b", "status": "incomplete"}
-    assert native_replay_output([call]) == [call]
-    assert native_replay_output([call, partial]) == [call]
+    assert native_replay_output({"output": [call, partial]}) == [call]
+
+
+def test_completed_program_can_wait_for_an_in_progress_function() -> None:
+    pending = {
+        "type": "function_call",
+        "status": "in_progress",
+        "name": "lookup",
+        "arguments": '{"name":"pear"}',
+        "call_id": "b",
+        "caller": {"type": "program", "caller_id": "p"},
+    }
+    direct = {**pending, "call_id": "c", "caller": None}
+    response = {"status": "completed", "output": [pending, direct]}
+    assert [call.id for call in parse_tool_calls(response)] == ["b"]
+    assert native_replay_output(response) == [pending]
+
+    response["status"] = "incomplete"
+    assert parse_tool_calls(response) == []
+    assert native_replay_output(response) == []

@@ -40,11 +40,17 @@ class WebSearchMapper(ToolMapper):
 TOOL_MAPPERS: list[ToolMapper] = [WebSearchMapper()]
 
 
-def unfinished_call(item: dict[str, Any]) -> bool:
-    """Identify partial calls that can neither execute nor be replayed."""
-    return item.get("type") == "function_call" and item.get("status") in (
-        "incomplete",
-        "in_progress",
+def unfinished_call(item: dict[str, Any], response: dict[str, Any]) -> bool:
+    """Distinguish truncated calls from programs waiting for a tool result."""
+    if item.get("type") != "function_call":
+        return False
+    if item.get("status") != "in_progress":
+        return item.get("status") == "incomplete"
+    caller = item.get("caller")
+    return not (
+        response.get("status") == "completed"
+        and isinstance(caller, dict)
+        and caller.get("type") == "program"
     )
 
 
@@ -52,7 +58,7 @@ def parse_tool_calls(response_data: dict[str, Any]) -> list[ToolCall]:
     """Parse executable tool calls, leaving unfinished items in the raw response."""
     tool_calls: list[ToolCall] = []
     for item in response_data.get("output", []):
-        if item.get("type") != "function_call" or unfinished_call(item):
+        if item.get("type") != "function_call" or unfinished_call(item, response_data):
             continue
         arguments = _parse_tool_arguments(
             item.get("arguments"), name=item.get("name", "")
@@ -101,13 +107,14 @@ def parse_reasoning(
     return text, signature_blocks
 
 
-def native_replay_output(output: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def native_replay_output(response: dict[str, Any]) -> list[dict[str, Any]]:
     """Return the full output when a stateless turn must resend every item in order."""
+    output = response.get("output", [])
     if any(
         item.get("type") not in {"message", "function_call"} or item.get("caller")
         for item in output
     ):
-        return [item for item in output if not unfinished_call(item)]
+        return [item for item in output if not unfinished_call(item, response)]
     return []
 
 

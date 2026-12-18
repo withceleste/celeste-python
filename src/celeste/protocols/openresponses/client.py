@@ -140,7 +140,7 @@ class OpenResponsesClient(APIMixin):
                 output.append(
                     {key: item[key] for key in ("type", "status") if key in item}
                 )
-            elif unfinished_call(item):
+            elif unfinished_call(item, response_data):
                 output.append(item)
             elif item.get("type") == "message":
                 refusals = [
