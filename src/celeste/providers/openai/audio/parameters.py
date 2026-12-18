@@ -39,6 +39,11 @@ class ResponseFormatMapper(ParameterMapper[AudioContent]):
         model: Model,
     ) -> dict[str, Any]:
         """Transform response_format into provider request."""
+        if "file" in request:
+            if value is not None:
+                request["response_format"] = value
+            return request
+
         value = self._mime_map.get(str(value).lower(), value)
         validated_value = self._validate_value(value, model)
         if validated_value is None:

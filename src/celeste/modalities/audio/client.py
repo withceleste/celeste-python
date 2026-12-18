@@ -87,6 +87,11 @@ class AudioClient(
             msg = f"Model {self.model.id} does not support audio transcription"
             raise NotImplementedError(msg)
         inputs = AudioInput(audio=audio)
+        constraint = self.model.parameter_constraints.get(AudioParameter.AUDIO)
+        if constraint is not None:
+            for artifact in audio if isinstance(audio, list) else [audio]:
+                if artifact.mime_type is not None:
+                    constraint(artifact)
         build_params: dict[str, Any] = dict(parameters)
         if prompt is not None:
             build_params[AudioParameter.PROMPT] = prompt
