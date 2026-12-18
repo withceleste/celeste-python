@@ -196,11 +196,14 @@ class AnthropicMessagesClient(APIMixin):
         input_tokens = usage_data.get("input_tokens")
         output_tokens = usage_data.get("output_tokens")
         cached_tokens = usage_data.get("cache_read_input_tokens")
-        total_tokens = (
-            (input_tokens + output_tokens)
-            if (input_tokens is not None and output_tokens is not None)
-            else None
-        )
+        total_tokens = None
+        if input_tokens is not None and output_tokens is not None:
+            total_tokens = (
+                input_tokens
+                + (cached_tokens or 0)
+                + (usage_data.get("cache_creation_input_tokens") or 0)
+                + output_tokens
+            )
         return {
             UsageField.INPUT_TOKENS: input_tokens,
             UsageField.OUTPUT_TOKENS: output_tokens,
