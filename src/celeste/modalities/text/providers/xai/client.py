@@ -37,8 +37,8 @@ class XAITextClient(XAIResponsesMixin, OpenResponsesTextClient):
             media is not None
             for media in (inputs.image, inputs.video, inputs.audio, inputs.document)
         )
-        if inputs.messages is None and not has_media:
-            return {"input": inputs.prompt or ""}
+        if inputs.prompt is not None and inputs.messages is None and not has_media:
+            return {"input": inputs.prompt}
         return super()._init_request(inputs)
 
     def _stream_class(self) -> type[TextStream]:
