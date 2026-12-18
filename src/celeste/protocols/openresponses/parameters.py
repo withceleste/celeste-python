@@ -1,6 +1,6 @@
 """Responses API protocol parameter mappers."""
 
-import re
+from string import ascii_lowercase, digits
 from typing import Any, ClassVar, get_args, get_origin
 
 from pydantic import BaseModel, TypeAdapter
@@ -33,14 +33,6 @@ class PromptCacheKeyMapper(FieldMapper[TextContent]):
     field = "prompt_cache_key"
 
 
-def _format_name(model: type[BaseModel], suffix: str = "") -> str:
-    """Keep the response format name within the API's 64-character limit."""
-    name = model.__name__.lower()
-    if not re.fullmatch(r"[a-z0-9_-]+", name):
-        name = re.sub(r"[^a-z0-9_-]+", "_", name).strip("_") or "response"
-    return name[: 64 - len(suffix)] + suffix
-
-
 class TextFormatMapper(ParameterMapper[TextContent]):
     """Map output_schema to Responses text.format field.
 
@@ -59,29 +51,28 @@ class TextFormatMapper(ParameterMapper[TextContent]):
         if validated_value is None:
             return request
 
-        origin = get_origin(validated_value)
-        if origin is list:
-            inner_type = get_args(validated_value)[0]
-            inner_schema = TypeAdapter(inner_type).json_schema(
-                schema_generator=StrictJsonSchemaGenerator,
-                mode="validation",
-            )
-            defs = inner_schema.pop("$defs", {})
+        is_list = get_origin(validated_value) is list
+        output_type = get_args(validated_value)[0] if is_list else validated_value
+        schema = TypeAdapter(output_type).json_schema(
+            schema_generator=StrictJsonSchemaGenerator,
+            mode="validation",
+        )
+        name = output_type.__name__.lower()
+        if is_list:
+            name += "_list"
+            defs = schema.pop("$defs", {})
             schema = {
                 "type": "object",
-                "properties": {"items": {"type": "array", "items": inner_schema}},
+                "properties": {"items": {"type": "array", "items": schema}},
                 "required": ["items"],
                 "additionalProperties": False,
             }
             if defs:
                 schema["$defs"] = defs
-            name = _format_name(inner_type, "_list")
-        else:
-            schema = TypeAdapter(validated_value).json_schema(
-                schema_generator=StrictJsonSchemaGenerator,
-                mode="validation",
-            )
-            name = _format_name(validated_value)
+
+        allowed_characters = ascii_lowercase + digits + "_-"
+        if not (1 <= len(name) <= 64 and set(name).issubset(allowed_characters)):
+            name = "response_list" if is_list else "response"
 
         request.setdefault("text", {})["format"] = {
             "type": "json_schema",

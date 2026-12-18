@@ -1,4 +1,3 @@
-import re
 from datetime import date
 from typing import Any
 
@@ -698,11 +697,16 @@ def test_structured_output_maps_and_parses_typed_results(
 
 
 @pytest.mark.parametrize(
-    "schema", [Page[str], list[Page[Answer]], create_model("A" * 65, value=(int, ...))]
+    ("schema", "expected"),
+    [
+        (Page[str], "response"),
+        (list[Page[Answer]], "response_list"),
+        (create_model("A" * 64), "a" * 64),
+        (create_model("A" * 65), "response"),
+    ],
 )
-def test_responses_format_name_matches_api_contract(schema: object) -> None:
-    request = _map(OPEN, T.OUTPUT_SCHEMA, schema)
-    assert re.fullmatch(r"[A-Za-z0-9_-]{1,64}", _at(request, TF))
+def test_responses_format_name(schema: object, expected: str) -> None:
+    assert _at(_map(OPEN, T.OUTPUT_SCHEMA, schema), TF) == expected
 
 
 @pytest.mark.parametrize("mappers", [OPEN, CHAT, ANTHROPIC, COHERE, GOOGLE_VERTEX])
