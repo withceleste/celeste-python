@@ -31,20 +31,7 @@ def detect_mime_type(data: bytes) -> MimeType | None:
         ...     mime = detect_mime_type(f.read())
         >>> print(mime)  # ImageMimeType.PNG
     """
-    result = filetype.guess(data)
-    if result is None:
-        return None
-
-    mime_str = result.mime
-
-    # Try to match against our known MIME type enums
-    for mime_enum in (ImageMimeType, VideoMimeType, AudioMimeType, DocumentMimeType):
-        try:
-            return mime_enum(mime_str)
-        except ValueError:
-            continue
-
-    return None
+    return _detect(data)
 
 
 def detect_mime_type_from_path(path: str) -> MimeType | None:
@@ -58,15 +45,20 @@ def detect_mime_type_from_path(path: str) -> MimeType | None:
     Returns:
         Detected MimeType or None if unknown.
     """
-    result = filetype.guess(path)
+    return _detect(path)
+
+
+def _detect(source: bytes | str) -> MimeType | None:
+    """Map filetype signatures to the SDK's MIME types."""
+    result = filetype.guess(source)
     if result is None:
         return None
-
-    mime_str = result.mime
+    if result.mime == "audio/x-wav":
+        return AudioMimeType.WAV
 
     for mime_enum in (ImageMimeType, VideoMimeType, AudioMimeType, DocumentMimeType):
         try:
-            return mime_enum(mime_str)
+            return mime_enum(result.mime)
         except ValueError:
             continue
 
