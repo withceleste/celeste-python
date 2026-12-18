@@ -20,6 +20,7 @@ from celeste.modalities.text.providers.google.interactions import (
     GoogleInteractionsTextClient,
 )
 from celeste.tools import ToolOutput, ToolResult
+from celeste.types import Message, Role, ToolCall
 
 
 class ArtifactRef(BaseModel):
@@ -133,6 +134,20 @@ def test_cohere_tool_result_preserves_pydantic_shape() -> None:
         auth=AuthHeader(secret=SecretStr("test")),
     )
 
-    request = client._init_request(TextInput(messages=[_tool_result(output)]))
+    result = _tool_result(output)
+    call = ToolCall(
+        id=result.tool_call_id, name="generate_image", arguments={"color": "blue"}
+    )
+    assistant = Message(role=Role.ASSISTANT, content="", tool_calls=[call])
+    request = client._init_request(TextInput(messages=[assistant, result]))
 
-    assert request["messages"][0]["content"] == output.model_dump(mode="json")
+    turn, reply = request["messages"]
+    assert turn["tool_calls"][0]["id"] == call.id
+    assert json.loads(turn["tool_calls"][0]["function"]["arguments"]) == call.arguments
+    assert reply == {
+        "role": "tool",
+        "tool_call_id": call.id,
+        "content": [
+            {"type": "document", "document": {"data": output.model_dump(mode="json")}}
+        ],
+    }
