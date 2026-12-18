@@ -12,9 +12,10 @@ def test_build_request_rehydrates_serialized_tools() -> None:
     dumped = WebSearch(max_uses=3).model_dump(mode="json")
 
     request = anthropic_test_client()._build_request(
-        TextInput(prompt="hi"), tools=[dumped]
+        TextInput(prompt="hi"), tools=[dumped], tool_choice=dumped
     )
 
+    assert request["tool_choice"] == {"type": "tool", "name": "web_search"}
     assert request["tools"] == [
         {"type": "web_search_20260209", "name": "web_search", "max_uses": 3}
     ]

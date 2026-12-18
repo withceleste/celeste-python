@@ -143,10 +143,15 @@ def content_to_text(content: object) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, BaseModel):
-        return content.model_dump_json()
+        return content.model_dump_json(by_alias=True, round_trip=True)
     models = _base_model_list(content)
     if models is not None:
-        return json.dumps([item.model_dump(mode="json") for item in models])
+        return json.dumps(
+            [
+                item.model_dump(mode="json", by_alias=True, round_trip=True)
+                for item in models
+            ]
+        )
     return json.dumps(content)
 
 

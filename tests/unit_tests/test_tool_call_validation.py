@@ -1,17 +1,24 @@
 """Tool-call arguments are validated at the response boundary."""
 
 from collections.abc import AsyncIterator
+from datetime import date
 from enum import StrEnum
 from typing import Any
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, computed_field
 
 from celeste.exceptions import ValidationError
 from celeste.io import Chunk, Output
+from celeste.modalities.text.io import TextOutput
 from celeste.parameters import Parameters
 from celeste.streaming import Stream
-from celeste.tools import CodeExecution, ToolCall, validate_tool_calls
+from celeste.tools import (
+    CodeExecution,
+    ToolCall,
+    _parse_tool_arguments,
+    validate_tool_calls,
+)
 
 
 class ImageId(StrEnum):
@@ -104,3 +111,26 @@ def test_stream_validates_aggregated_tool_calls() -> None:
         stream._parse_output(
             [Chunk[str](content="ok")], tools=[_tool(AnalyzeImageParams)]
         )
+
+
+def test_strict_tool_arguments_round_trip_with_input_aliases() -> None:
+    class Schedule(BaseModel, strict=True):
+        start_date: date = Field(alias="startDate")
+
+        @computed_field  # type: ignore[prop-decorator]
+        @property
+        def year(self) -> int:
+            return self.start_date.year
+
+    call = ToolCall(id="a", name="analyze_image", arguments={"startDate": "2026-01-01"})
+    assert validate_tool_calls([call], [_tool(Schedule)]) == [call]
+    output = TextOutput(
+        content=Schedule.model_validate_json('{"startDate":"2026-01-01"}')
+    )
+    assert output.message.content == '{"startDate":"2026-01-01"}'
+
+
+@pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])
+def test_tool_arguments_reject_non_json_numbers(literal: str) -> None:
+    with pytest.raises(ValidationError, match="not valid JSON"):
+        _parse_tool_arguments('{"cost":' + literal + "}", name="cost")
