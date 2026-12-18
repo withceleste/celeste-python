@@ -1,5 +1,8 @@
 """Unit tests for canonical multimodal message content."""
 
+import json
+
+import pytest
 from pydantic import BaseModel
 
 from celeste import (
@@ -11,7 +14,9 @@ from celeste import (
 )
 from celeste.artifacts import DocumentArtifact, ImageArtifact
 from celeste.mime_types import DocumentMimeType, ImageMimeType
-from celeste.tools import ToolResult
+from celeste.modalities.text import TextOutput
+from celeste.tools import ToolOutput, ToolResult
+from celeste.types import TextContent
 
 
 class StructuredPayload(BaseModel):
@@ -65,3 +70,30 @@ def test_tool_result_content_remains_structured_payload() -> None:
     )
 
     assert result.content == StructuredPayload(ok=True)
+
+
+def test_saved_tool_result_preserves_data_and_metadata() -> None:
+    output = ToolOutput[StructuredPayload](
+        content=StructuredPayload(ok=True), metadata={"source": "cache"}
+    )
+    result = ToolResult(tool_call_id="call_123", content=output)
+
+    restored = ToolResult.model_validate_json(result.model_dump_json())
+
+    assert restored.content == output.model_dump(mode="json")
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        (StructuredPayload(ok=True), {"ok": True}),
+        ([StructuredPayload(ok=False)], [{"ok": False}]),
+    ],
+)
+def test_text_output_preserves_structured_fields(
+    content: TextContent, expected: object
+) -> None:
+    output = TextOutput(content=content)
+
+    assert output.model_dump(mode="json")["content"] == expected
+    assert json.loads(output.model_dump_json())["content"] == expected

@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny
 
 from celeste.artifacts import (
     AudioArtifact,
@@ -28,7 +28,9 @@ type DecisionValue = (
     | None
 )
 
-type TextContent = str | JsonValue | BaseModel | list[BaseModel]
+type TextContent = (
+    str | JsonValue | SerializeAsAny[BaseModel] | list[SerializeAsAny[BaseModel]]
+)
 type ToolResultContent = TextContent
 type AudioContent = AudioArtifact | list[AudioArtifact]
 type DocumentContent = DocumentArtifact | list[DocumentArtifact]
