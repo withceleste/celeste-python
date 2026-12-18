@@ -29,6 +29,10 @@ class OpenResponsesStream:
         "response.incomplete",
     )
 
+    def _is_terminal_event(self, event_data: dict[str, Any]) -> bool:
+        """Stop once the provider has emitted the final response."""
+        return event_data.get("type") in self._terminal_events
+
     def _parse_stream_error(self, event_data: dict[str, Any]) -> dict[str, Any] | None:
         """Normalize error events and failed terminal responses."""
         if event_data.get("type") == "error":

@@ -8,6 +8,8 @@ from celeste.modalities.text.protocols.openresponses.client import (
     OpenResponsesTextStream,
 )
 from celeste.modalities.text.providers.openai.client import OpenAITextStream
+from celeste.protocols.openresponses.tools import native_replay_output
+from tests.unit_tests.conftest import async_iter
 
 COMMENTARY = "I'll search. "
 ANSWER = "Python 3.12 shipped on October 2, 2023."
@@ -24,7 +26,11 @@ OUTPUT: list[dict[str, Any]] = [
         "phase": "commentary",
         "content": [{"type": "output_text", "text": COMMENTARY, "annotations": []}],
     },
-    {"type": "web_search_call", "status": "completed"},
+    {
+        "type": "web_search_call",
+        "status": "completed",
+        "action": {"type": "search", "queries": ["release date"]},
+    },
     {
         "type": "message",
         "phase": "final_answer",
@@ -50,6 +56,7 @@ async def test_unary_and_stream_join_every_message_with_shifted_citations() -> N
     assert stream.output.content == content == COMMENTARY + ANSWER
     assert stream.output.grounding == grounding
     assert grounding is not None
+    assert grounding.queries == ["release date"]
     citation = grounding.citations[0]
     assert content[citation.start : citation.end] == "Python 3.12"
 
@@ -97,3 +104,43 @@ async def test_openai_stream_recovers_web_search_and_citations_from_items() -> N
     assert source.url == CITATION["url"]
     assert isinstance(output.content, str)
     assert output.content[citation.start : citation.end] == "Python 3.12"
+
+
+async def test_stream_uses_terminal_items_and_stops_at_incomplete() -> None:
+    reasoning = {
+        "type": "reasoning",
+        "summary": [
+            {"type": "summary_text", "text": part} for part in ("First.", "Next.")
+        ],
+        "content": None,
+    }
+    response = {"status": "incomplete", "output": [reasoning, *OUTPUT]}
+    stream = OpenResponsesTextStream(
+        async_iter(
+            [
+                {"type": "response.incomplete", "response": response},
+                {"type": "response.output_text.delta", "delta": "late"},
+            ]
+        )
+    )
+    async for _ in stream:
+        pass
+
+    assert stream.output.content == COMMENTARY + ANSWER
+    assert stream.output.reasoning == "First.\nNext."
+
+
+def test_incomplete_response_can_have_no_visible_output() -> None:
+    client = object.__new__(OpenResponsesTextClient)
+    assert client._parse_content({"status": "incomplete", "output": []}) == ""
+
+
+def test_replay_preserves_callers_but_drops_partial_calls() -> None:
+    call = {
+        "type": "function_call",
+        "call_id": "a",
+        "caller": {"type": "program", "caller_id": "p"},
+    }
+    partial = {"type": "function_call", "call_id": "b", "status": "incomplete"}
+    assert native_replay_output([call]) == [call]
+    assert native_replay_output([call, partial]) == [call]

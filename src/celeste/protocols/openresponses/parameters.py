@@ -147,10 +147,8 @@ class ToolsMapper(ParameterMapper[TextContent]):
                     msg = f"Tool '{type(item).__name__}' is not supported by OpenResponses"
                     raise ValueError(msg)
                 tools.append(mapper.map_tool(item))
-            elif isinstance(item, dict) and "name" in item:
+            elif isinstance(item, dict) and ("type" in item or "name" in item):
                 tools.append(self._map_user_tool(item))
-            elif isinstance(item, dict) and "type" in item:
-                tools.append(item)
             else:
                 raise InvalidToolError(item)
 
@@ -159,20 +157,12 @@ class ToolsMapper(ParameterMapper[TextContent]):
     @staticmethod
     def _map_user_tool(tool: dict[str, Any]) -> dict[str, Any]:
         """Map a user-defined tool dict to OpenResponses wire format."""
-        params = tool.get("parameters", {})
+        result = {"type": "function", **tool}
+        params = tool.get("parameters")
         if isinstance(params, type) and issubclass(params, BaseModel):
-            schema = TypeAdapter(params).json_schema(
-                schema_generator=StrictJsonSchemaGenerator,
-                mode="validation",
+            result["parameters"] = TypeAdapter(params).json_schema(
+                schema_generator=StrictJsonSchemaGenerator, mode="validation"
             )
-        else:
-            schema = params
-
-        result: dict[str, Any] = {"type": "function", "name": tool["name"]}
-        if "description" in tool:
-            result["description"] = tool["description"]
-        if schema:
-            result["parameters"] = schema
         return result
 
 
@@ -194,7 +184,11 @@ class ToolChoiceMapper(ParameterMapper[TextContent]):
             msg = f"Tool '{type(validated_value).__name__}' cannot be used as tool_choice in OpenResponses"
             raise ValueError(msg)
 
-        if isinstance(validated_value, dict) and "name" in validated_value:
+        if (
+            isinstance(validated_value, dict)
+            and "name" in validated_value
+            and "type" not in validated_value
+        ):
             request["tool_choice"] = {
                 "type": "function",
                 "name": validated_value["name"],

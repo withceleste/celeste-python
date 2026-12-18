@@ -40,14 +40,19 @@ class WebSearchMapper(ToolMapper):
 TOOL_MAPPERS: list[ToolMapper] = [WebSearchMapper()]
 
 
+def unfinished_call(item: dict[str, Any]) -> bool:
+    """Identify partial calls that can neither execute nor be replayed."""
+    return item.get("type") == "function_call" and item.get("status") in (
+        "incomplete",
+        "in_progress",
+    )
+
+
 def parse_tool_calls(response_data: dict[str, Any]) -> list[ToolCall]:
     """Parse executable tool calls, leaving unfinished items in the raw response."""
     tool_calls: list[ToolCall] = []
     for item in response_data.get("output", []):
-        if item.get("type") != "function_call" or item.get("status") in (
-            "incomplete",
-            "in_progress",
-        ):
+        if item.get("type") != "function_call" or unfinished_call(item):
             continue
         arguments = _parse_tool_arguments(
             item.get("arguments"), name=item.get("name", "")
@@ -82,12 +87,12 @@ def parse_reasoning(
     for item in output:
         if item.get("type") == "reasoning":
             signature_blocks.append(item)
-            for s in item.get("summary", []):
+            for s in item.get("summary") or []:
                 if s.get("type") == "summary_text":
                     text = s.get("text", "")
                     if text:
                         reasoning_parts.append(text)
-            for c in item.get("content", []):
+            for c in item.get("content") or []:
                 if c.get("type") == "reasoning_text":
                     text = c.get("text", "")
                     if text:
@@ -98,8 +103,11 @@ def parse_reasoning(
 
 def native_replay_output(output: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return the full output when a stateless turn must resend every item in order."""
-    if any(item.get("type") not in {"message", "function_call"} for item in output):
-        return output
+    if any(
+        item.get("type") not in {"message", "function_call"} or item.get("caller")
+        for item in output
+    ):
+        return [item for item in output if not unfinished_call(item)]
     return []
 
 
@@ -132,4 +140,5 @@ __all__ = [
     "parse_content",
     "parse_reasoning",
     "parse_tool_calls",
+    "unfinished_call",
 ]
