@@ -187,7 +187,7 @@ class OpenResponsesTextClient(OpenResponsesMixin, TextClient):
         """Initialize request with input content."""
         messages = request_messages(
             prompt=inputs.prompt,
-            messages=inputs.messages,
+            messages=self._history(inputs),
             image=inputs.image,
             video=inputs.video,
             audio=inputs.audio,

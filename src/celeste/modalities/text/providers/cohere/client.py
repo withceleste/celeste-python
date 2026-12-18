@@ -59,7 +59,7 @@ class CohereTextClient(CohereChatMixin, TextClient):
         messages = []
         for message in request_messages(
             prompt=inputs.prompt,
-            messages=inputs.messages,
+            messages=self._history(inputs),
             image=inputs.image,
             video=inputs.video,
             audio=inputs.audio,

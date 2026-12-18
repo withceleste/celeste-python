@@ -195,6 +195,7 @@ class Message(BaseModel):
     reasoning: str | None = None
     signature: list[dict[str, Any]] | None = None
     container: dict[str, Any] | None = None
+    replay_source: str | None = None
 
 
 __all__ = [

@@ -145,7 +145,7 @@ class ChatCompletionsTextClient(ChatCompletionsMixin, TextClient):
         """Initialize request with Chat Completions message format."""
         messages = request_messages(
             prompt=inputs.prompt,
-            messages=inputs.messages,
+            messages=self._history(inputs),
             image=inputs.image,
             video=inputs.video,
             audio=inputs.audio,

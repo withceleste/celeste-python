@@ -130,7 +130,7 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
 
         for msg in request_messages(
             prompt=inputs.prompt,
-            messages=inputs.messages,
+            messages=self._history(inputs),
             image=inputs.image,
             video=inputs.video,
             audio=inputs.audio,

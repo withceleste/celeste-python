@@ -67,6 +67,7 @@ class TextOutput(Output[TextContent]):
     @property
     def message(self) -> Message:
         """The assistant message for multi-turn conversations."""
+        source = self.metadata.get("provider") or self.metadata.get("protocol")
         return Message(
             role=Role.ASSISTANT,
             content=content_to_text(self.content),
@@ -74,6 +75,7 @@ class TextOutput(Output[TextContent]):
             reasoning=self.reasoning,
             signature=self.signature,
             container=self.container,
+            replay_source=source if self.signature or self.container else None,
         )
 
 

@@ -28,7 +28,7 @@ from celeste.mime_types import (
     ImageMimeType,
     VideoMimeType,
 )
-from celeste.modalities.text.io import TextInput
+from celeste.modalities.text.io import TextInput, TextOutput
 from celeste.modalities.text.providers.anthropic.client import AnthropicTextClient
 from celeste.modalities.text.providers.cohere.client import CohereTextClient
 from celeste.modalities.text.providers.google.interactions import (
@@ -289,3 +289,41 @@ def test_openresponses_assistant_tool_call_preserves_message_content() -> None:
     }
     assert request["input"][1]["type"] == "function_call"
     assert request["input"][1]["name"] == "lookup"
+
+
+def test_native_replay_is_scoped_to_the_source_of_the_message() -> None:
+    claude = AnthropicTextClient(
+        model=_model(Provider.ANTHROPIC),
+        provider=Provider.ANTHROPIC,
+        auth=_auth(Provider.ANTHROPIC),
+    )
+    openai = OpenAITextClient(
+        model=_model(Provider.OPENAI),
+        provider=Provider.OPENAI,
+        auth=_auth(Provider.OPENAI),
+    )
+    answer = TextOutput(
+        content="Paris",
+        signature=[
+            {"type": "thinking", "thinking": "Plan", "signature": "sig"},
+            {"type": "text", "text": "Paris"},
+        ],
+        container={"id": "session"},
+        metadata={"provider": Provider.ANTHROPIC},
+    )
+    history = Message.model_validate_json(answer.message.model_dump_json())
+    inputs = TextInput(messages=[history])
+    assert openai._init_request(inputs)["input"] == [
+        {"role": "assistant", "content": "Paris"}
+    ]
+    native = claude._init_request(inputs)
+    assert native["messages"][0]["content"] == answer.signature
+    assert native["container"] == "session"
+
+    reply = TextOutput(
+        content="Berlin",
+        signature=[{"type": "reasoning", "id": "rs_test"}],
+        metadata={"provider": Provider.OPENAI},
+    )
+    reverse = claude._init_request(TextInput(messages=[reply.message]))
+    assert reverse["messages"][0]["content"] == [{"type": "text", "text": "Berlin"}]
