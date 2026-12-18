@@ -44,6 +44,7 @@ async def test_anthropic_stream_assembles_raw_response_with_complete_usage() -> 
                 "model": "claude-sonnet-5",
                 "usage": {
                     "input_tokens": 6000,
+                    "cache_creation_input_tokens": 1200,
                     "cache_creation": {"ephemeral_5m_input_tokens": 1200},
                     "cache_read_input_tokens": 40,
                     "server_tool_use": {"web_search_requests": 4},
@@ -73,6 +74,7 @@ async def test_anthropic_stream_assembles_raw_response_with_complete_usage() -> 
     assert raw_response["usage"] == {
         "input_tokens": 6000,
         "output_tokens": 305,
+        "cache_creation_input_tokens": 1200,
         "cache_creation": {"ephemeral_5m_input_tokens": 1200},
         "cache_read_input_tokens": 40,
         "server_tool_use": {"web_search_requests": 4},
@@ -81,6 +83,7 @@ async def test_anthropic_stream_assembles_raw_response_with_complete_usage() -> 
     assert output.usage.input_tokens == 6000
     assert output.usage.output_tokens == 305
     assert output.usage.cached_tokens == 40
+    assert output.usage.total_tokens == 6000 + 1200 + 40 + 305
 
 
 async def test_openresponses_stream_unwraps_completed_response() -> None:
