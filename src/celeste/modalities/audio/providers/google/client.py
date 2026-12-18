@@ -14,6 +14,7 @@ from celeste.providers.google.interactions.streaming import (
     GoogleInteractionsStream as _GoogleInteractionsStream,
 )
 from celeste.types import AudioContent
+from celeste.utils.mime import split_sample_rate
 
 from ...client import AudioClient
 from ...io import AudioChunk, AudioInput
@@ -26,10 +27,18 @@ GOOGLE_AUDIO_MIME_TYPES: dict[str, AudioMimeType] = {
 } | {"audio/mpeg": AudioMimeType.MP3}
 
 
-def _to_audio_mime(raw: str | None) -> AudioMimeType:
-    """Translate an Interactions audio mime string (default audio/l16 PCM)."""
-    codec = (raw or "").split(";")[0].strip()
-    return GOOGLE_AUDIO_MIME_TYPES.get(codec, AudioMimeType.PCM)
+def _audio_artifact(part: dict[str, Any], data: bytes | str | None) -> AudioArtifact:
+    """Build an audio artifact from inline data or a URI and format details."""
+    codec, rate = split_sample_rate(part.get("mime_type") or "")
+    metadata = {k: part[k] for k in ("sample_rate", "channels") if part.get(k)}
+    if rate:
+        metadata.setdefault("sample_rate", rate)
+    return AudioArtifact(
+        data=data,
+        url=None if data else part.get("uri"),
+        mime_type=GOOGLE_AUDIO_MIME_TYPES.get(codec.lower(), AudioMimeType.PCM),
+        metadata=metadata,
+    )
 
 
 class GoogleAudioStream(_GoogleInteractionsStream, AudioStream):
@@ -46,25 +55,17 @@ class GoogleAudioStream(_GoogleInteractionsStream, AudioStream):
         if event_data.get("event_type") != "step.delta":
             return None
         delta = event_data.get("delta", {})
-        if delta.get("type") != "audio" or not delta.get("data"):
+        if delta.get("type") != "audio":
             return None
-        if not self._audio_meta:
-            self._audio_meta = {
-                "mime_type": delta.get("mime_type"),
-                "sample_rate": delta.get("sample_rate"),
-                "channels": delta.get("channels"),
-            }
-        return base64.b64decode(delta["data"])
+        for key in ("mime_type", "sample_rate", "channels"):
+            if delta.get(key) is not None:
+                self._audio_meta.setdefault(key, delta[key])
+        return base64.b64decode(delta["data"]) if delta.get("data") else None
 
     def _aggregate_content(self, chunks: list[AudioChunk]) -> AudioArtifact:
         """Aggregate audio bytes from chunks into AudioArtifact."""
         audio_bytes = b"".join(chunk.content for chunk in chunks if chunk.content)
-        meta = self._audio_meta
-        return AudioArtifact(
-            data=audio_bytes,
-            mime_type=_to_audio_mime(meta.get("mime_type")),
-            metadata={k: meta[k] for k in ("sample_rate", "channels") if meta.get(k)},
-        )
+        return _audio_artifact(self._audio_meta, audio_bytes)
 
 
 class GoogleAudioClient(GoogleInteractionsMixin, AudioClient):
@@ -101,22 +102,7 @@ class GoogleAudioClient(GoogleInteractionsMixin, AudioClient):
                     continue
                 audio_part = part
         if audio_part is not None:
-            metadata = {
-                k: audio_part[k]
-                for k in ("sample_rate", "channels")
-                if audio_part.get(k)
-            }
-            if audio_part.get("data"):
-                return AudioArtifact(
-                    data=audio_part["data"],
-                    mime_type=_to_audio_mime(audio_part.get("mime_type")),
-                    metadata=metadata,
-                )
-            return AudioArtifact(
-                url=audio_part["uri"],
-                mime_type=_to_audio_mime(audio_part.get("mime_type")),
-                metadata=metadata,
-            )
+            return _audio_artifact(audio_part, audio_part.get("data"))
         msg = "No audio content in response"
         raise ValueError(msg)
 
