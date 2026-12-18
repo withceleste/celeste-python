@@ -1,6 +1,5 @@
 """Constraint models for parameter validation."""
 
-import math
 import re
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar, get_args, get_origin
@@ -64,12 +63,12 @@ class Range(Constraint):
 
     min: float | int
     max: float | int
-    step: float | None = None
+    step: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     special_values: list[float | int] | None = None
 
     def __call__(self, value: float | int) -> float | int:
         """Validate value is within range and matches step increment."""
-        if not isinstance(value, (int, float)):
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
             msg = f"Must be numeric, got {type(value).__name__}"
             raise ConstraintViolationError(msg)
 
@@ -90,15 +89,9 @@ class Range(Constraint):
         # Validate step if provided
         if self.step is not None:
             remainder = (value - self.min) % self.step
-            # Use epsilon for floating-point comparison tolerance
-            epsilon = 1e-9
-            if not math.isclose(remainder, 0, abs_tol=epsilon) and not math.isclose(
-                remainder, self.step, abs_tol=epsilon
-            ):
-                # Calculate nearest valid values for actionable error message
-                closest_below = self.min + (
-                    int((value - self.min) / self.step) * self.step
-                )
+            # Measure rounding error relative to one step, including values just below it.
+            if min(remainder, self.step - remainder) > self.step * 1e-9:
+                closest_below = value - remainder
                 closest_above = closest_below + self.step
                 msg = f"Value must match step {self.step}. Nearest valid: {closest_below} or {closest_above}, got {value!r}"
                 raise ConstraintViolationError(msg)
@@ -232,7 +225,7 @@ class Int(Constraint):
     def __call__(self, value: int | str | float) -> int:
         """Validate value is an integer or convert string/float to int."""
         if isinstance(value, str):
-            if not value.lstrip("-").isdigit():
+            if not value.removeprefix("-").isdecimal():
                 msg = f"Must be int, got {value!r}"
                 raise ConstraintViolationError(msg)
             return int(value)
@@ -281,7 +274,11 @@ class Schema(Constraint):
         """Validate value is BaseModel or list[BaseModel]."""
         # For list[T], validate inner type T
         if get_origin(value) is list:
-            inner = get_args(value)[0]
+            args = get_args(value)
+            if len(args) != 1:
+                msg = "List type must specify one BaseModel"
+                raise ConstraintViolationError(msg)
+            inner = args[0]
             if not (isinstance(inner, type) and issubclass(inner, BaseModel)):
                 msg = f"List type must be BaseModel, got {inner}"
                 raise ConstraintViolationError(msg)
@@ -336,20 +333,22 @@ class _MediaListConstraint[M: MimeType](Constraint):
         if self.max_count is not None and len(items) > self.max_count:
             msg = f"Must have at most {self.max_count} {self._media_label}(s), got {len(items)}"
             raise ConstraintViolationError(msg)
-        if self.supported_mime_types is not None:
-            label = self._media_label.capitalize()
-            for i, item in enumerate(items):
-                if not isinstance(item, self._artifact_type):
-                    msg = f"{label} {i + 1}: Must be {self._artifact_type.__name__}, got {type(item).__name__}"
-                    raise ConstraintViolationError(msg)
-                if item.mime_type not in self.supported_mime_types:  # type: ignore[attr-defined]
-                    supported_values = [mt.value for mt in self.supported_mime_types]
-                    got_value = item.mime_type.value if item.mime_type else None  # type: ignore[attr-defined]
-                    msg = (
-                        f"{label} {i + 1}: mime_type must be one of {supported_values}, "
-                        f"got {got_value!r}"
-                    )
-                    raise ConstraintViolationError(msg)
+        label = self._media_label.capitalize()
+        for i, item in enumerate(items):
+            if not isinstance(item, self._artifact_type):
+                msg = f"{label} {i + 1}: Must be {self._artifact_type.__name__}, got {type(item).__name__}"
+                raise ConstraintViolationError(msg)
+            if (
+                self.supported_mime_types is not None
+                and item.mime_type not in self.supported_mime_types  # type: ignore[attr-defined]
+            ):
+                supported_values = [mt.value for mt in self.supported_mime_types]
+                got_value = item.mime_type.value if item.mime_type else None  # type: ignore[attr-defined]
+                msg = (
+                    f"{label} {i + 1}: mime_type must be one of {supported_values}, "
+                    f"got {got_value!r}"
+                )
+                raise ConstraintViolationError(msg)
         return items
 
 

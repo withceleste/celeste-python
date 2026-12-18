@@ -1,3 +1,5 @@
+from types import GenericAlias
+
 import pytest
 from pydantic import BaseModel, ValidationError
 
@@ -51,6 +53,7 @@ def test_choice_contract() -> None:
     [
         (Range(min=0, max=10), [0, 5.5, 10]),
         (Range(min=5, max=15, step=3), [5, 8, 14]),
+        (Range(min=0, max=1, step=1e-10), [2e-10, 3e-10]),
         (Range(min=0.0, max=2.0, step=0.1), [0.1 + 0.1 + 0.1, 0.7]),
         (Range(min=0, max=10, special_values=[-1, 100]), [-1, 5, 100]),
     ],
@@ -62,6 +65,8 @@ def test_range_accepts_contract_values(constraint: Range, values: list[float]) -
 @pytest.mark.parametrize(
     ("constraint", "value", "message"),
     [
+        (Range(min=0, max=10), True, "Must be numeric"),
+        (Range(min=0, max=1, step=1e-10), 2.5e-10, "match step"),
         (Range(min=0, max=10), "5", "Must be numeric"),
         (Range(min=0, max=10), -1, "Must be between"),
         (Range(min=0, max=10), 11, "Must be between"),
@@ -116,6 +121,7 @@ def test_scalar_constraints_accept_and_normalize(
     ("constraint", "value"),
     [
         (Int(), 1.5),
+        (Int(), "--12"),
         (Int(), "one"),
         (Float(), True),
         (Float(), "1.0"),
@@ -139,7 +145,7 @@ def test_schema_accepts_pydantic_models(value: object) -> None:
     assert Schema()(value) == value
 
 
-@pytest.mark.parametrize("value", [str, list[str]])
+@pytest.mark.parametrize("value", [str, list[str], GenericAlias(list, ())])
 def test_schema_rejects_other_types(value: object) -> None:
     with pytest.raises(ConstraintViolationError):
         Schema()(value)  # type: ignore[arg-type]
@@ -291,6 +297,8 @@ def test_plural_media_constraints(
     second = artifact_type(data=b"2", mime_type=valid_mime)
     constraint = constraint_type(supported_mime_types=[valid_mime], max_count=2)
 
+    with pytest.raises(ConstraintViolationError):
+        constraint_type(max_count=2)([first, object()])
     assert constraint(first) == [first]
     assert constraint([first, second]) == [first, second]
     assert constraint([]) == []
@@ -319,3 +327,9 @@ def test_tool_support_can_reject_custom_tools() -> None:
     for custom in ({"name": "lookup"}, {"type": "function"}):
         with pytest.raises(ConstraintViolationError, match="Custom tools"):
             constraint([custom])
+
+
+@pytest.mark.parametrize("step", [0, -1])
+def test_range_requires_positive_step(step: int) -> None:
+    with pytest.raises(ValidationError):
+        Range(min=0, max=1, step=step)
