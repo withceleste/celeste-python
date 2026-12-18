@@ -129,3 +129,55 @@ async def test_google_stream_joins_thought_parts() -> None:
     stream = GoogleVertexTextStream(async_iter([response]))
     _ = [chunk async for chunk in stream]
     assert stream.output.reasoning == "Thinking more"
+
+
+async def test_vertex_replays_signed_visible_text_once() -> None:
+    parts = [{"text": "Hello", "thoughtSignature": "signed"}]
+    event = {"candidates": [{"content": {"parts": parts}}]}
+    client = object.__new__(GoogleVertexTextClient)
+    assert client._parse_reasoning(event) == (None, parts)
+    stream = GoogleVertexTextStream(async_iter([event]))
+    _ = [chunk async for chunk in stream]
+    request = client._init_request(TextInput(messages=[stream.output.message]))
+    assert request["contents"] == [{"role": "model", "parts": parts}]
+
+
+def test_vertex_groups_parallel_results_separately_from_user_input() -> None:
+    client = object.__new__(GoogleVertexTextClient)
+    results = [
+        ToolResult(tool_call_id=city, name="weather", content={"temp": 5})
+        for city in ("Lima", "Oslo")
+    ]
+    request = client._init_request(TextInput(messages=results, prompt="Compare"))
+    replies, followup = request["contents"]
+    assert [p["functionResponse"]["id"] for p in replies["parts"]] == ["Lima", "Oslo"]
+    assert followup["parts"] == [{"text": "Compare"}]
+
+
+async def test_vertex_citations_use_their_own_grounding_chunks() -> None:
+    events: list[dict[str, Any]] = []
+    for index, text in enumerate("AB"):
+        metadata = {
+            "groundingChunks": [{"web": {"uri": f"https://example.org/{text}"}}],
+            "groundingSupports": [
+                {
+                    "segment": {
+                        "startIndex": index,
+                        "endIndex": index + 1,
+                        "text": text,
+                    },
+                    "groundingChunkIndices": [0],
+                }
+            ],
+        }
+        candidate = {
+            "content": {"parts": [{"text": text}]},
+            "groundingMetadata": metadata,
+        }
+        events.append({"candidates": [candidate]})
+
+    stream = GoogleVertexTextStream(async_iter(events))
+    _ = [chunk async for chunk in stream]
+    grounding = stream.output.grounding
+    assert grounding is not None
+    assert [citation.source_indices for citation in grounding.citations] == [[0], [1]]
