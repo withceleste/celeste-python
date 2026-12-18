@@ -1,7 +1,8 @@
+from datetime import date
 from typing import Any
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError, create_model
 
 from celeste import Provider, get_model
 from celeste.artifacts import ImageArtifact
@@ -32,6 +33,7 @@ from celeste.modalities.text.protocols.chatcompletions.client import (
 )
 from celeste.modalities.text.protocols.openresponses import parameters as responses
 from celeste.modalities.text.providers.anthropic import parameters as anthropic
+from celeste.modalities.text.providers.cohere import parameters as cohere
 from celeste.modalities.text.providers.google import parameters as google_text
 from celeste.modalities.text.providers.groq import parameters as groq
 from celeste.modalities.text.providers.meta import parameters as meta
@@ -66,6 +68,7 @@ TEXT_XAI = xai_text.XAI_PARAMETER_MAPPERS
 MISTRAL = mistral.MISTRAL_PARAMETER_MAPPERS
 CHAT = chat.CHATCOMPLETIONS_PARAMETER_MAPPERS
 ANTHROPIC = anthropic.ANTHROPIC_PARAMETER_MAPPERS
+COHERE = cohere.COHERE_PARAMETER_MAPPERS
 MOONSHOT = moonshot.MOONSHOT_PARAMETER_MAPPERS
 GROQ = groq.GROQ_PARAMETER_MAPPERS
 BYTEPLUS = byteplus.BYTEPLUS_PARAMETER_MAPPERS
@@ -94,6 +97,14 @@ LOCAL_IMAGE = ImageArtifact(data=b"frame", mime_type=ImageMimeType.PNG)
 
 class Answer(BaseModel):
     value: int
+
+
+class Event(BaseModel, strict=True):
+    day: date
+
+
+class Page[T](BaseModel):
+    items: list[T]
 
 
 ANSWERS = list[Answer]
@@ -683,6 +694,61 @@ def test_structured_output_maps_and_parses_typed_results(
     mapper = _mapper(mappers, T.OUTPUT_SCHEMA)
     assert _at(mapper.map({}, schema, MODEL), path) == mapped
     assert mapper.parse_output(wire, schema) == parsed
+
+
+@pytest.mark.parametrize(
+    ("schema", "expected"),
+    [
+        (Page[str], "response"),
+        (list[Page[Answer]], "response_list"),
+        (create_model("A" * 64), "a" * 64),
+        (create_model("A" * 65), "response"),
+    ],
+)
+def test_responses_format_name(schema: object, expected: str) -> None:
+    assert _at(_map(OPEN, T.OUTPUT_SCHEMA, schema), TF) == expected
+
+
+@pytest.mark.parametrize("mappers", [OPEN, CHAT, ANTHROPIC, COHERE, GOOGLE_VERTEX])
+def test_strict_output_uses_json_validation(
+    mappers: list[ParameterMapper[Any]],
+) -> None:
+    mapper = _mapper(mappers, T.OUTPUT_SCHEMA)
+    wire = '{"day":"2026-12-18"}'
+
+    assert mapper.parse_output(wire, Event) == Event.model_validate_json(wire)
+    with pytest.raises(ValidationError):
+        mapper.parse_output('{"day":"2026-02-30"}', Event)
+    with pytest.raises(ValidationError):
+        mapper.parse_output({"day": "2026-12-18"}, Event)
+
+
+def test_json_output_accepts_unescaped_newlines() -> None:
+    class Note(BaseModel, strict=True):
+        text: str
+        day: date
+
+    mapper = _mapper(OPEN, T.OUTPUT_SCHEMA)
+    wire = '{"text":"line one\nline two","day":"2026-12-18"}'
+    assert mapper.parse_output(wire, Note) == Note(
+        text="line one\nline two", day=date(2026, 12, 18)
+    )
+
+
+@pytest.mark.parametrize(
+    ("mappers", "wire"),
+    [
+        (OPEN, '{"items":[{"day":"2026-12-18"}]}'),
+        (COHERE, '{"items":[{"day":"2026-12-18"}]}'),
+        (CHAT, '{"first":{"day":"2026-12-18"}}'),
+        (ANTHROPIC, '[{"day":"2026-12-18"}]'),
+    ],
+)
+def test_strict_list_output_preserves_json_dates(
+    mappers: list[ParameterMapper[Any]], wire: str
+) -> None:
+    mapper = _mapper(mappers, T.OUTPUT_SCHEMA)
+    assert mapper.parse_output(wire, list[Event]) == [Event(day=date(2026, 12, 18))]
 
 
 @pytest.mark.parametrize(("mappers", "nested"), [(OPEN, False), (CHAT, True)])

@@ -13,12 +13,18 @@ from celeste.mime_types import (
     VideoMimeType,
 )
 
+FILETYPE_MIME_TYPES: dict[str, MimeType] = {
+    mime.value: mime
+    for mime in (*ImageMimeType, *VideoMimeType, *AudioMimeType, *DocumentMimeType)
+} | {
+    "audio/x-aiff": AudioMimeType.AIFF,
+    "audio/x-flac": AudioMimeType.FLAC,
+    "audio/x-wav": AudioMimeType.WAV,
+}
+
 
 def detect_mime_type(data: bytes) -> MimeType | None:
     """Detect MIME type from magic bytes.
-
-    Uses the filetype library to detect file type from the first 261 bytes
-    of binary data (magic number signatures).
 
     Args:
         data: Binary data to analyze.
@@ -31,20 +37,7 @@ def detect_mime_type(data: bytes) -> MimeType | None:
         ...     mime = detect_mime_type(f.read())
         >>> print(mime)  # ImageMimeType.PNG
     """
-    result = filetype.guess(data)
-    if result is None:
-        return None
-
-    mime_str = result.mime
-
-    # Try to match against our known MIME type enums
-    for mime_enum in (ImageMimeType, VideoMimeType, AudioMimeType, DocumentMimeType):
-        try:
-            return mime_enum(mime_str)
-        except ValueError:
-            continue
-
-    return None
+    return FILETYPE_MIME_TYPES.get(filetype.guess_mime(data))
 
 
 def detect_mime_type_from_path(path: str) -> MimeType | None:
@@ -58,19 +51,7 @@ def detect_mime_type_from_path(path: str) -> MimeType | None:
     Returns:
         Detected MimeType or None if unknown.
     """
-    result = filetype.guess(path)
-    if result is None:
-        return None
-
-    mime_str = result.mime
-
-    for mime_enum in (ImageMimeType, VideoMimeType, AudioMimeType, DocumentMimeType):
-        try:
-            return mime_enum(mime_str)
-        except ValueError:
-            continue
-
-    return None
+    return FILETYPE_MIME_TYPES.get(filetype.guess_mime(path))
 
 
 def build_data_url(artifact: Artifact) -> str:

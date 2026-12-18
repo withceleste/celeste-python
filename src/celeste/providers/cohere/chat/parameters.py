@@ -1,12 +1,12 @@
 """Cohere Chat API parameter mappers."""
 
-import json
 from typing import Any, get_args, get_origin
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import TypeAdapter
 
 from celeste.models import Model
 from celeste.parameters import FieldMapper, ParameterMapper
+from celeste.structured_outputs import validate_output
 from celeste.types import OutputSchema, TextContent
 
 
@@ -92,23 +92,7 @@ class ResponseFormatMapper(ParameterMapper[TextContent]):
         if value is None:
             return content
 
-        # If content is already a BaseModel, return it unchanged
-        if isinstance(content, BaseModel):
-            return content
-        if isinstance(content, list) and content and isinstance(content[0], BaseModel):
-            return content
-
-        if isinstance(content, str):
-            parsed = json.loads(content, strict=False)
-        else:
-            parsed = content
-
-        # Unwrap list from items wrapper
-        origin = get_origin(value)
-        if origin is list and isinstance(parsed, dict) and "items" in parsed:
-            parsed = parsed["items"]
-
-        return TypeAdapter(value).validate_python(parsed)
+        return validate_output(content, value, list_wrapper="items")
 
 
 __all__ = [
