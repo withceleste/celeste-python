@@ -241,4 +241,19 @@ MODELS: list[Model] = [
             TextParameter.TOOLS: ToolSupport(tools=[]),
         },
     ),
+    Model(
+        id="mistral-5-0-nano",
+        provider=Provider.MISTRAL,
+        display_name="Mistral 5 Nano",
+        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
+        streaming=True,
+        parameter_constraints={
+            Parameter.TEMPERATURE: Range(min=0.0, max=1.5),
+            Parameter.MAX_TOKENS: Range(min=0, max=256_000),
+            TextParameter.OUTPUT_SCHEMA: Schema(),
+            TextParameter.IMAGE: ImagesConstraint(),
+            TextParameter.TOOLS: ToolSupport(tools=[]),
+            TextParameter.TOOL_CHOICE: ToolChoiceSupport(),
+        },
+    ),
 ]
