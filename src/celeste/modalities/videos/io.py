@@ -16,9 +16,6 @@ class VideoInput(Input):
 class VideoFinishReason(FinishReason):
     """Video generation finish reason."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class VideoUsage(Usage):
     """Video generation usage metrics.

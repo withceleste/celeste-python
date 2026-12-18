@@ -35,9 +35,6 @@ class EmbeddingsInput(Input):
 class EmbeddingsFinishReason(FinishReason):
     """Embeddings finish reason (for consistency)."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class EmbeddingsUsage(Usage):
     """Embeddings usage metrics."""

@@ -437,7 +437,7 @@ class ModalityClient[
             return None
         if isinstance(raw, self._finish_reason_class):
             return raw
-        return self._finish_reason_class(reason=raw.reason)
+        return self._finish_reason_class(reason=raw.reason, message=raw.message)
 
     @classmethod
     @abstractmethod
