@@ -3,11 +3,11 @@
 import json
 from typing import Literal, get_origin
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import AliasChoices, BaseModel, TypeAdapter, ValidationError
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
 from pydantic_core import CoreSchema
 
-from celeste.types import OutputSchema, TextContent
+from celeste.types import JsonValue, OutputSchema, TextContent
 
 
 class StrictJsonSchemaGenerator(GenerateJsonSchema):
@@ -42,6 +42,43 @@ def parse_json_output(content: TextContent, value: OutputSchema | None) -> TextC
     if value is None or content == "":
         return content
     return validate_output(content, value, list_wrapper="values")
+
+
+def _replay_keys(value: object, data: JsonValue) -> JsonValue:
+    """Use the input schema's property names on already normalized JSON values."""
+    if (
+        isinstance(data, list)
+        and isinstance(value, (list, tuple))
+        and len(data) == len(value)
+    ):
+        return [_replay_keys(item, raw) for item, raw in zip(value, data, strict=True)]
+    if not isinstance(data, dict):
+        return data
+    if isinstance(value, dict):
+        return {key: _replay_keys(value.get(key), raw) for key, raw in data.items()}
+    if not isinstance(value, BaseModel):
+        return data
+
+    result: dict[str, JsonValue] = {}
+    for key, raw in data.items():
+        field = type(value).model_fields.get(key)
+        if field is None:
+            result[key] = raw
+            continue
+        alias = field.validation_alias
+        if isinstance(alias, AliasChoices):
+            alias = alias.choices[0]
+        name = alias if isinstance(alias, str) else key
+        result[name] = _replay_keys(getattr(value, key), raw)
+    return result
+
+
+def dump_for_replay(model: BaseModel, *, exclude_unset: bool = False) -> JsonValue:
+    """Serialize an assistant response or a tool call against its validation schema."""
+    data = model.model_dump(
+        mode="json", by_alias=False, round_trip=True, exclude_unset=exclude_unset
+    )
+    return _replay_keys(model, data)
 
 
 def validate_output(
@@ -82,4 +119,9 @@ def validate_output(
     return adapter.validate_python(parsed)
 
 
-__all__ = ["StrictJsonSchemaGenerator", "parse_json_output", "validate_output"]
+__all__ = [
+    "StrictJsonSchemaGenerator",
+    "dump_for_replay",
+    "parse_json_output",
+    "validate_output",
+]

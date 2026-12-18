@@ -5,6 +5,7 @@ import json
 from pydantic import BaseModel
 
 from celeste.core import InputType
+from celeste.structured_outputs import dump_for_replay
 from celeste.tools import ToolResult
 from celeste.types import (
     AudioContent,
@@ -143,15 +144,12 @@ def content_to_text(content: object) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, BaseModel):
-        return content.model_dump_json(by_alias=True, round_trip=True)
+        return json.dumps(
+            dump_for_replay(content), ensure_ascii=False, separators=(",", ":")
+        )
     models = _base_model_list(content)
     if models is not None:
-        return json.dumps(
-            [
-                item.model_dump(mode="json", by_alias=True, round_trip=True)
-                for item in models
-            ]
-        )
+        return json.dumps([dump_for_replay(item) for item in models])
     return json.dumps(content)
 
 

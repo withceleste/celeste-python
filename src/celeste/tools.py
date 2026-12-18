@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from celeste.exceptions import ValidationError
+from celeste.structured_outputs import dump_for_replay
 from celeste.types import Role, ToolCall, ToolResultContent
 
 
@@ -159,11 +160,8 @@ def validate_tool_calls(
         validated_calls.append(
             tool_call.model_copy(
                 update={
-                    "arguments": validated_arguments.model_dump(
-                        mode="json",
-                        exclude_unset=True,
-                        round_trip=True,
-                        by_alias=True,
+                    "arguments": dump_for_replay(
+                        validated_arguments, exclude_unset=True
                     )
                 }
             )
