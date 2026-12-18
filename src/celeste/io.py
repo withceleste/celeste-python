@@ -52,7 +52,7 @@ class Output[Content](BaseModel):
 class Chunk[Content](BaseModel):
     """Incremental chunk from streaming response with generic content type."""
 
-    model_config = ConfigDict(ser_json_bytes="base64")
+    model_config = ConfigDict(ser_json_bytes="base64", val_json_bytes="base64")
 
     content: Content
     finish_reason: FinishReason | None = None
