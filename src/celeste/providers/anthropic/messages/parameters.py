@@ -8,7 +8,7 @@ from pydantic import BaseModel, TypeAdapter
 from celeste.exceptions import InvalidToolError
 from celeste.models import Model
 from celeste.parameters import FieldMapper, ParameterMapper
-from celeste.structured_outputs import StrictJsonSchemaGenerator
+from celeste.structured_outputs import StrictJsonSchemaGenerator, validate_output
 from celeste.tools import Tool
 from celeste.types import OutputSchema, TextContent
 
@@ -189,21 +189,7 @@ class OutputFormatMapper(ParameterMapper[TextContent]):
         if value is None or content == "":
             return content if isinstance(content, str) else json.dumps(content)
 
-        # If content is already a BaseModel, return it unchanged
-        if isinstance(content, BaseModel):
-            return content
-        if isinstance(content, list) and content and isinstance(content[0], BaseModel):
-            return content
-
-        parsed: object
-        if isinstance(content, dict):
-            parsed = content
-        elif isinstance(content, str):
-            parsed = json.loads(content, strict=False)
-        else:
-            parsed = content
-
-        return TypeAdapter(value).validate_python(parsed)
+        return validate_output(content, value)
 
 
 __all__ = [
