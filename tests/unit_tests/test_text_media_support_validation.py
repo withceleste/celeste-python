@@ -18,6 +18,7 @@ from celeste.constraints import (
     VideosConstraint,
 )
 from celeste.core import InputType, Modality, Operation, Provider
+from celeste.exceptions import ConstraintViolationError
 from celeste.modalities.text.parameters import TextParameter
 from celeste.modalities.text.providers.google.interactions import (
     GoogleInteractionsTextClient,
@@ -128,3 +129,16 @@ def test_message_media_uses_same_validation(supported: bool) -> None:
     else:
         with pytest.raises(NotImplementedError, match="does not support image"):
             client._check_media_support(messages=[message])
+
+
+async def test_image_limit_counts_history_and_new_images() -> None:
+    client = _client(TextParameter.IMAGE, ImagesConstraint(max_count=3))
+    image = ImageArtifact(data=b"x")
+    message = Message(role=Role.USER, content=[ImagePart(image=image)] * 2)
+    client._check_media_support(messages=[message], image=image)
+    with pytest.raises(ConstraintViolationError, match="at most 3"):
+        await client.analyze(image=[image] * 4)
+    with pytest.raises(ConstraintViolationError, match="at most 3"):
+        client.stream.generate(messages=[message, message])
+    with pytest.raises(ConstraintViolationError, match="at most 3"):
+        client.stream.analyze(messages=[message], image=[image, image])
