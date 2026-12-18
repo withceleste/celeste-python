@@ -19,7 +19,7 @@ from celeste.exceptions import StreamNotExhaustedError
 from celeste.io import Input, Output, Usage
 from celeste.messages import request_messages
 from celeste.models import Model
-from celeste.streaming import Stream
+from celeste.streaming import PendingReadError, Stream
 from celeste.tools import ToolCall, ToolResult
 from celeste.types import (
     AudioPart,
@@ -441,6 +441,8 @@ class _TracedStream:
             raise StopAsyncIteration
         try:
             chunk = await self._inner.__anext__()
+        except PendingReadError:
+            raise
         except (StopAsyncIteration, asyncio.CancelledError):
             self._finalize()
             raise
@@ -474,6 +476,10 @@ class _TracedStream:
 
     def __iter__(self) -> Iterator[Any]:
         """Return the sync chunk generator, weakly retained so context exit can close it."""
+        if self._sync_generator is not None:
+            active = self._sync_generator()
+            if active is not None:
+                return active
         generator = self._iter_chunks()
         self._sync_generator = weakref.ref(generator)
         return generator

@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import httpx
 import pytest
 
+from celeste import Modality, Protocol, create_client
 from celeste.protocols.openresponses.client import OpenResponsesClient
 from celeste.streaming import enrich_stream_errors
 
@@ -88,3 +89,20 @@ async def test_stream_factory_enriches_errors_and_closes(failure: str | None) ->
         assert [event async for event in stream] == [{"delta": "hello"}]
         handler.assert_not_called()
     assert closed == ([] if failure == "factory" else [True])
+
+
+async def test_protocol_only_stream_identifies_the_route() -> None:
+    async def events() -> AsyncGenerator[dict[str, Any], None]:
+        yield {"type": "response.output_text.delta", "delta": "hello"}
+
+    client = create_client(
+        Modality.TEXT, model="custom", protocol=Protocol.OPENRESPONSES
+    )
+    with patch.object(
+        OpenResponsesClient, "_make_stream_request", AsyncMock(return_value=events())
+    ):
+        stream = client.stream.generate("hello")
+        async for _ in stream:
+            pass
+    assert stream.output.metadata["protocol"] == Protocol.OPENRESPONSES
+    assert "provider" not in stream.output.metadata

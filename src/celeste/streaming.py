@@ -40,6 +40,10 @@ async def enrich_stream_errors(
         raise  # Unreachable — error_handler always raises for error responses
 
 
+class PendingReadError(RuntimeError):
+    """Another consumer already owns the next read on this stream."""
+
+
 class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
     """Async iterator wrapper providing final Output access after stream exhaustion.
 
@@ -372,7 +376,7 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
         if self._closed:
             raise StopAsyncIteration
         if self._pending is not None:
-            raise RuntimeError("Stream already has a pending next chunk")
+            raise PendingReadError("Stream already has a pending next chunk")
 
         try:
             while not self._terminated:
@@ -404,6 +408,10 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
     # Iterator protocol (sync)
     def __iter__(self) -> Iterator[Chunk]:
         """Return the sync chunk generator, weakly retained so context exit can close it."""
+        if self._sync_generator is not None:
+            active = self._sync_generator()
+            if active is not None:
+                return active
         generator = self._iter_chunks()
         self._sync_generator = weakref.ref(generator)
         return generator
