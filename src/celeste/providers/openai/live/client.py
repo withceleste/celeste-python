@@ -12,6 +12,7 @@ from websockets.exceptions import ConnectionClosed
 from celeste.client import APIMixin
 from celeste.core import UsageField
 from celeste.exceptions import StreamEventError
+from celeste.utils.websocket import websocket_sender
 
 from . import config
 
@@ -89,24 +90,21 @@ class OpenAILiveClient(APIMixin):
             handoff: dict[str, Any] = {"outbound": None}
             yield handoff
             ended = asyncio.Event()
-            sender = asyncio.create_task(
-                self._send_frames(ws, handoff["outbound"], ended)
-            )
-            try:
-                yield ack
-                async for message in ws:
-                    event = json.loads(message)
-                    if event.get("type") == "session.output_audio.delta":
-                        event["delta"] = base64.b64decode(event["delta"])
-                    yield event
-                    if event.get("type") == "session.closed":
-                        return
-            except ConnectionClosed:
-                if not ended.is_set():
-                    raise
-            finally:
-                sender.cancel()
-                await asyncio.gather(sender, return_exceptions=True)
+            async with websocket_sender(
+                ws, lambda: self._send_frames(ws, handoff["outbound"], ended)
+            ):
+                try:
+                    yield ack
+                    async for message in ws:
+                        event = json.loads(message)
+                        if event.get("type") == "session.output_audio.delta":
+                            event["delta"] = base64.b64decode(event["delta"])
+                        yield event
+                        if event.get("type") == "session.closed":
+                            return
+                except ConnectionClosed:
+                    if not ended.is_set():
+                        raise
 
     @staticmethod
     async def _send_frames(

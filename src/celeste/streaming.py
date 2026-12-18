@@ -455,6 +455,7 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
             generator = self._sync_generator()
             if generator is not None:
                 generator.close()
+        self._closed = True
 
     @property
     def output(self) -> Out:

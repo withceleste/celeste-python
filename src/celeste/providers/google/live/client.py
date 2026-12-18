@@ -12,6 +12,7 @@ from websockets.exceptions import ConnectionClosed
 from celeste.client import APIMixin
 from celeste.core import UsageField
 from celeste.providers.google.auth import GoogleADC
+from celeste.utils.websocket import websocket_sender
 
 from . import config
 
@@ -150,20 +151,17 @@ class GoogleLiveClient(APIMixin):
             handoff: dict[str, Any] = {"outbound": None}
             yield handoff
             ended = asyncio.Event()
-            sender = asyncio.create_task(
-                self._send_frames(ws, handoff["outbound"], ended)
-            )
-            try:
-                yield ack
-                async for message in ws:
-                    for event in _split_event(json.loads(message)):
-                        yield _decode_audio(event)
-            except ConnectionClosed:
-                if not ended.is_set():
-                    raise
-            finally:
-                sender.cancel()
-                await asyncio.gather(sender, return_exceptions=True)
+            async with websocket_sender(
+                ws, lambda: self._send_frames(ws, handoff["outbound"], ended)
+            ):
+                try:
+                    yield ack
+                    async for message in ws:
+                        for event in _split_event(json.loads(message)):
+                            yield _decode_audio(event)
+                except ConnectionClosed:
+                    if not ended.is_set():
+                        raise
 
     @staticmethod
     async def _send_frames(
