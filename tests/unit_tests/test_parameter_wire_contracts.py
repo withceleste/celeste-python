@@ -2,7 +2,7 @@ from datetime import date
 from typing import Any
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, create_model
 
 from celeste import Provider, get_model
 from celeste.artifacts import ImageArtifact
@@ -101,6 +101,10 @@ class Answer(BaseModel):
 
 class Event(BaseModel, strict=True):
     day: date
+
+
+class Page[T](BaseModel):
+    items: list[T]
 
 
 ANSWERS = list[Answer]
@@ -690,6 +694,19 @@ def test_structured_output_maps_and_parses_typed_results(
     mapper = _mapper(mappers, T.OUTPUT_SCHEMA)
     assert _at(mapper.map({}, schema, MODEL), path) == mapped
     assert mapper.parse_output(wire, schema) == parsed
+
+
+@pytest.mark.parametrize(
+    ("schema", "expected"),
+    [
+        (Page[str], "response"),
+        (list[Page[Answer]], "response_list"),
+        (create_model("A" * 64), "a" * 64),
+        (create_model("A" * 65), "response"),
+    ],
+)
+def test_responses_format_name(schema: object, expected: str) -> None:
+    assert _at(_map(OPEN, T.OUTPUT_SCHEMA, schema), TF) == expected
 
 
 @pytest.mark.parametrize("mappers", [OPEN, CHAT, ANTHROPIC, COHERE, GOOGLE_VERTEX])
