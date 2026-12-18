@@ -95,6 +95,7 @@ class ChatCompletionsClient(APIMixin):
             self._build_url(endpoint, streaming=True),
             headers=headers,
             json_body=request_body,
+            done_marker="[DONE]",
         )
 
     @staticmethod
@@ -114,6 +115,14 @@ class ChatCompletionsClient(APIMixin):
                 "reasoning_tokens"
             ),
         }
+
+    def _build_metadata(self, response_data: dict[str, Any]) -> dict[str, Any]:
+        """Expose a refusal separately from generated text."""
+        metadata = super()._build_metadata(response_data)
+        choices = response_data.get("choices")
+        if choices and (refusal := choices[0].get("message", {}).get("refusal")):
+            metadata["refusal"] = refusal
+        return metadata
 
     def _parse_content(self, response_data: dict[str, Any]) -> Any:
         """Parse choices array from Chat Completions API response."""
