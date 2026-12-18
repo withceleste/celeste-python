@@ -1,5 +1,6 @@
 """Responses API protocol parameter mappers."""
 
+import re
 from typing import Any, ClassVar, get_args, get_origin
 
 from pydantic import BaseModel, TypeAdapter
@@ -30,6 +31,14 @@ class PromptCacheKeyMapper(FieldMapper[TextContent]):
     """Map prompt_cache_key to Responses prompt_cache_key field."""
 
     field = "prompt_cache_key"
+
+
+def _format_name(model: type[BaseModel], suffix: str = "") -> str:
+    """Keep the response format name within the API's 64-character limit."""
+    name = model.__name__.lower()
+    if not re.fullmatch(r"[a-z0-9_-]+", name):
+        name = re.sub(r"[^a-z0-9_-]+", "_", name).strip("_") or "response"
+    return name[: 64 - len(suffix)] + suffix
 
 
 class TextFormatMapper(ParameterMapper[TextContent]):
@@ -66,13 +75,13 @@ class TextFormatMapper(ParameterMapper[TextContent]):
             }
             if defs:
                 schema["$defs"] = defs
-            name = f"{inner_type.__name__.lower()}_list"
+            name = _format_name(inner_type, "_list")
         else:
             schema = TypeAdapter(validated_value).json_schema(
                 schema_generator=StrictJsonSchemaGenerator,
                 mode="validation",
             )
-            name = validated_value.__name__.lower()
+            name = _format_name(validated_value)
 
         request.setdefault("text", {})["format"] = {
             "type": "json_schema",

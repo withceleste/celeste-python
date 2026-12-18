@@ -1,8 +1,9 @@
+import re
 from datetime import date
 from typing import Any
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, create_model
 
 from celeste import Provider, get_model
 from celeste.artifacts import ImageArtifact
@@ -101,6 +102,10 @@ class Answer(BaseModel):
 
 class Event(BaseModel, strict=True):
     day: date
+
+
+class Page[T](BaseModel):
+    items: list[T]
 
 
 ANSWERS = list[Answer]
@@ -690,6 +695,14 @@ def test_structured_output_maps_and_parses_typed_results(
     mapper = _mapper(mappers, T.OUTPUT_SCHEMA)
     assert _at(mapper.map({}, schema, MODEL), path) == mapped
     assert mapper.parse_output(wire, schema) == parsed
+
+
+@pytest.mark.parametrize(
+    "schema", [Page[str], list[Page[Answer]], create_model("A" * 65, value=(int, ...))]
+)
+def test_responses_format_name_matches_api_contract(schema: object) -> None:
+    request = _map(OPEN, T.OUTPUT_SCHEMA, schema)
+    assert re.fullmatch(r"[A-Za-z0-9_-]{1,64}", _at(request, TF))
 
 
 @pytest.mark.parametrize("mappers", [OPEN, CHAT, ANTHROPIC, COHERE, GOOGLE_VERTEX])
