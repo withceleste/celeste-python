@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 from pydantic import SecretStr
 
-from celeste import Model, create_client
+from celeste import Model, create_client, models, register_models
 from celeste.artifacts import ImageArtifact
 from celeste.auth import AuthHeader
 from celeste.core import Modality, Operation, Provider
@@ -17,6 +17,7 @@ from celeste.modalities.images.providers.google.interactions import (
 )
 from celeste.modalities.images.providers.google.vertex import GoogleVertexImagesClient
 from celeste.providers.google.auth import GoogleADC
+from celeste.providers.google.utils import build_media_part
 
 
 def _model() -> Model:
@@ -71,6 +72,14 @@ def test_create_client_rejects_unknown_google_images_model(use_adc: bool) -> Non
             model=model,
             auth=auth,
         )
+
+
+def test_registered_google_image_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(models, "_models", models._models.copy())
+    custom = _model().model_copy(update={"id": "my-gemini-image"})
+    register_models(custom)
+    client = create_client(Modality.IMAGES, model=custom.id, auth=_api_key_auth())
+    assert type(client) is GoogleInteractionsImagesClient
 
 
 def test_interactions_init_request_generate_is_text_only() -> None:
@@ -239,3 +248,21 @@ async def test_vertex_counts_only_output_images_in_a_candidate() -> None:
         ImageArtifact(data=b"abc", mime_type=ImageMimeType.JPEG),
         ImageArtifact(data=b"ref"),
     ]
+
+
+def test_edit_source_precedes_references_and_uses_local_data() -> None:
+    client = GoogleInteractionsImagesClient(
+        model=_model(), provider=Provider.GOOGLE, auth=_api_key_auth()
+    )
+    source = ImageArtifact(
+        data=b"abc", mime_type=ImageMimeType.PNG, url="https://example.org/stale.png"
+    )
+    ref = ImageArtifact(url="https://example.org/style.png")
+    request = client._build_request(
+        ImageInput(prompt="repaint", image=source), reference_images=[ref]
+    )
+    image, style, prompt = request["input"][0]["content"]
+    assert image["data"] == source.get_base64()
+    assert style["uri"] == ref.url
+    assert prompt["text"] == "repaint"
+    assert build_media_part(source)["inline_data"]["data"] == image["data"]
