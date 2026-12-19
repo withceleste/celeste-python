@@ -74,3 +74,13 @@ def test_parse_content_multiple_rles_with_metadata() -> None:
     assert masks[0].score == 0.8
     assert masks[1].rle == "b"
     assert masks[1].index == 1
+
+
+def test_queue_urls_respect_proxy_paths_and_encoded_query() -> None:
+    client = _client()
+    upstream = "https://queue.fal.run/jobs/1?token=a%2Fb"
+    assert client._build_queue_url(upstream) == upstream
+    client.base_url = "https://gateway.example/fal/"
+    expected = "https://gateway.example/fal/jobs/1?token=a%2Fb"
+    assert client._build_queue_url(upstream) == expected
+    assert client._build_queue_url(expected) == expected
