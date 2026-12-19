@@ -6,7 +6,14 @@ from enum import StrEnum
 from typing import Any
 
 import pytest
-from pydantic import AliasChoices, BaseModel, Field, computed_field
+from pydantic import (
+    AliasChoices,
+    AliasPath,
+    BaseModel,
+    Field,
+    RootModel,
+    computed_field,
+)
 
 from celeste.exceptions import ValidationError
 from celeste.io import Chunk, Output
@@ -133,7 +140,8 @@ def test_strict_tool_arguments_round_trip_with_input_aliases() -> None:
 def test_replay_uses_validation_names_for_nested_arguments() -> None:
     class City(BaseModel):
         name: str = Field(
-            validation_alias="cityName", serialization_alias="displayName"
+            validation_alias=AliasChoices(AliasPath("location", "name"), "cityName"),
+            serialization_alias="displayName",
         )
 
     class Route(BaseModel):
@@ -151,6 +159,14 @@ def test_replay_uses_validation_names_for_nested_arguments() -> None:
     assert validate_tool_calls(checked, tools) == checked
     answer = TextOutput(content=City(cityName="Paris"))
     assert answer.message.content == '{"cityName":"Paris"}'
+
+
+def test_replay_uses_validation_names_below_a_root_model() -> None:
+    class City(BaseModel):
+        name: str = Field(alias="cityName")
+
+    cities = RootModel[list[City]]([City(cityName="Paris")])
+    assert TextOutput(content=cities).message.content == '[{"cityName":"Paris"}]'
 
 
 @pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])

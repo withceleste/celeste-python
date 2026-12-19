@@ -3,7 +3,7 @@
 import json
 from typing import Literal, get_origin
 
-from pydantic import AliasChoices, BaseModel, TypeAdapter, ValidationError
+from pydantic import AliasChoices, BaseModel, RootModel, TypeAdapter, ValidationError
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -44,18 +44,26 @@ def parse_json_output(content: TextContent, value: OutputSchema | None) -> TextC
     return validate_output(content, value, list_wrapper="values")
 
 
-def _replay_keys(value: object, data: JsonValue) -> JsonValue:
-    """Use the input schema's property names on already normalized JSON values."""
+def apply_validation_aliases(value: object, data: JsonValue) -> JsonValue:
+    """Use the validation schema's property names on normalized JSON values."""
+    if isinstance(value, RootModel):
+        return apply_validation_aliases(value.root, data)
     if (
         isinstance(data, list)
         and isinstance(value, (list, tuple))
         and len(data) == len(value)
     ):
-        return [_replay_keys(item, raw) for item, raw in zip(value, data, strict=True)]
+        return [
+            apply_validation_aliases(item, raw)
+            for item, raw in zip(value, data, strict=True)
+        ]
     if not isinstance(data, dict):
         return data
     if isinstance(value, dict):
-        return {key: _replay_keys(value.get(key), raw) for key, raw in data.items()}
+        return {
+            key: apply_validation_aliases(value.get(key), raw)
+            for key, raw in data.items()
+        }
     if not isinstance(value, BaseModel):
         return data
 
@@ -66,10 +74,14 @@ def _replay_keys(value: object, data: JsonValue) -> JsonValue:
             result[key] = raw
             continue
         alias = field.validation_alias
-        if isinstance(alias, AliasChoices):
-            alias = alias.choices[0]
         name = alias if isinstance(alias, str) else key
-        result[name] = _replay_keys(getattr(value, key), raw)
+        if isinstance(alias, AliasChoices):
+            # Pydantic exposes the first single-key choice in the JSON schema.
+            for path in alias.convert_to_aliases():
+                if len(path) == 1 and isinstance(path[0], str):
+                    name = path[0]
+                    break
+        result[name] = apply_validation_aliases(getattr(value, key), raw)
     return result
 
 
@@ -78,7 +90,7 @@ def dump_for_replay(model: BaseModel, *, exclude_unset: bool = False) -> JsonVal
     data = model.model_dump(
         mode="json", by_alias=False, round_trip=True, exclude_unset=exclude_unset
     )
-    return _replay_keys(model, data)
+    return apply_validation_aliases(model, data)
 
 
 def validate_output(
