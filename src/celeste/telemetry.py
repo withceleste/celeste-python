@@ -320,18 +320,19 @@ def _input_messages_event(inputs: Input) -> dict[str, Any] | None:
     """Build the ``gen_ai.input.messages`` event attributes, or None when capture is off."""
     if not _CAPTURE_CONTENT:
         return None
-    text = getattr(inputs, "text", None)
+    fields = dict(inputs)
+    text = fields.get("text")
     if isinstance(text, list):
         batch = [{"role": "user", "parts": _content_to_parts(item)} for item in text]
         return {"messages": json.dumps(batch)}
     try:
         input_messages = request_messages(
-            prompt=getattr(inputs, "prompt", text),
-            messages=getattr(inputs, "messages", None),
-            image=getattr(inputs, "image", getattr(inputs, "images", None)),
-            video=getattr(inputs, "video", getattr(inputs, "videos", None)),
-            audio=getattr(inputs, "audio", None),
-            document=getattr(inputs, "document", None),
+            prompt=fields.get("prompt", text),
+            messages=fields.get("messages"),
+            image=fields.get("image") or fields.get("images"),
+            video=fields.get("video") or fields.get("videos"),
+            audio=fields.get("audio"),
+            document=fields.get("document"),
         )
     except ValueError:
         return None
