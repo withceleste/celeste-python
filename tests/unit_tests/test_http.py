@@ -19,7 +19,7 @@ from celeste.http import (
     close_all_http_clients,
     get_http_client,
 )
-from celeste.providers.xai.videos import config as xai_video
+from celeste.providers.xai.videos import config
 from tests.unit_tests.conftest import async_iter
 
 from ._http_helpers import _mock_http
@@ -426,7 +426,7 @@ async def test_xai_image_references_select_edits() -> None:
 async def test_xai_waits_for_a_video_result(
     monkeypatch: pytest.MonkeyPatch, immediate: bool
 ) -> None:
-    monkeypatch.setattr(xai_video, "POLL_INTERVAL", 0)
+    monkeypatch.setattr(config, "POLL_INTERVAL", 0)
     video = {"url": "https://example.org/video.mp4"}
     responses = iter(
         [video]
@@ -446,7 +446,7 @@ async def test_xai_waits_for_a_video_result(
 async def test_xai_surfaces_failed_video_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(xai_video, "POLL_INTERVAL", 0)
+    monkeypatch.setattr(config, "POLL_INTERVAL", 0)
     responses = iter(
         [
             {"request_id": "job"},
