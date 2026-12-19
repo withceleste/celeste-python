@@ -54,6 +54,7 @@ def test_choice_contract() -> None:
         (Range(min=0, max=10), [0, 5.5, 10]),
         (Range(min=5, max=15, step=3), [5, 8, 14]),
         (Range(min=0, max=1, step=1e-10), [2e-10, 3e-10]),
+        (Range(min=1, max=2, step=1e-10), [1.0000000001]),
         (Range(min=0.0, max=2.0, step=0.1), [0.1 + 0.1 + 0.1, 0.7]),
         (Range(min=0, max=10, special_values=[-1, 100]), [-1, 5, 100]),
     ],

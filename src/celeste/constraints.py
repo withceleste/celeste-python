@@ -1,5 +1,6 @@
 """Constraint models for parameter validation."""
 
+import math
 import re
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar, get_args, get_origin
@@ -89,8 +90,9 @@ class Range(Constraint):
         # Validate step if provided
         if self.step is not None:
             remainder = (value - self.min) % self.step
-            # Measure rounding error relative to one step, including values just below it.
-            if min(remainder, self.step - remainder) > self.step * 1e-9:
+            # Subtracting the lower bound can lose precision for small steps.
+            tolerance = max(self.step * 1e-9, math.ulp(value), math.ulp(self.min))
+            if min(remainder, self.step - remainder) > tolerance:
                 closest_below = value - remainder
                 closest_above = closest_below + self.step
                 msg = f"Value must match step {self.step}. Nearest valid: {closest_below} or {closest_above}, got {value!r}"
