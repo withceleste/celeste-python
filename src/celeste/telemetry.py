@@ -12,6 +12,7 @@ from types import TracebackType
 from typing import Any
 
 from anyio.from_thread import start_blocking_portal
+from pydantic import BaseModel
 
 from celeste.artifacts import Artifact
 from celeste.core import Modality, Protocol, Provider, UsageField
@@ -138,6 +139,8 @@ def request_attributes(
     provider_name = _PROVIDER_NAME_MAP.get(provider) if provider is not None else None
     if provider_name is not None:
         attrs["gen_ai.provider.name"] = provider_name
+    elif provider is not None:
+        attrs["celeste.provider"] = provider.value
     elif protocol is not None:
         attrs["gen_ai.provider.name"] = protocol.value
     operation = _MODALITY_OPERATION.get(modality)
@@ -248,7 +251,7 @@ def _artifact_part(artifact: Artifact) -> dict[str, Any]:
     part: dict[str, Any] = {
         "type": _ARTIFACT_PART_TYPES.get(type(artifact).__name__, "media"),
     }
-    if artifact.url is not None:
+    if artifact.url and artifact.url.lstrip()[:5].lower() != "data:":
         part["uri"] = artifact.url
     if artifact.mime_type is not None:
         part["mime_type"] = str(artifact.mime_type)
@@ -276,6 +279,8 @@ def _content_to_parts(content: Any) -> list[dict[str, Any]]:
         return [_artifact_part(content.document)]
     if isinstance(content, Artifact):
         return [_artifact_part(content)]
+    if isinstance(content, BaseModel):
+        content = content.model_dump_json()
     if isinstance(content, str):
         return [{"type": "text", "content": content}]
     return [{"type": "text", "content": json.dumps(content, default=str)}]
@@ -315,14 +320,19 @@ def _input_messages_event(inputs: Input) -> dict[str, Any] | None:
     """Build the ``gen_ai.input.messages`` event attributes, or None when capture is off."""
     if not _CAPTURE_CONTENT:
         return None
+    fields = dict(inputs)
+    text = fields.get("text")
+    if isinstance(text, list):
+        batch = [{"role": "user", "parts": _content_to_parts(item)} for item in text]
+        return {"messages": json.dumps(batch)}
     try:
         input_messages = request_messages(
-            prompt=getattr(inputs, "prompt", None),
-            messages=getattr(inputs, "messages", None),
-            image=getattr(inputs, "image", None),
-            video=getattr(inputs, "video", None),
-            audio=getattr(inputs, "audio", None),
-            document=getattr(inputs, "document", None),
+            prompt=fields.get("prompt", text),
+            messages=fields.get("messages"),
+            image=fields.get("image") or fields.get("images"),
+            video=fields.get("video") or fields.get("videos"),
+            audio=fields.get("audio"),
+            document=fields.get("document"),
         )
     except ValueError:
         return None
