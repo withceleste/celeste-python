@@ -209,6 +209,9 @@ class AnthropicMessagesClient(APIMixin):
             UsageField.OUTPUT_TOKENS: output_tokens,
             UsageField.TOTAL_TOKENS: total_tokens,
             UsageField.CACHED_TOKENS: cached_tokens,
+            UsageField.REASONING_TOKENS: (
+                usage_data.get("output_tokens_details") or {}
+            ).get("thinking_tokens"),
         }
 
     def _parse_content(self, response_data: dict[str, Any]) -> Any:
@@ -220,6 +223,7 @@ class AnthropicMessagesClient(APIMixin):
         if not content and response_data.get("stop_reason") not in {
             "refusal",
             "max_tokens",
+            "end_turn",
         }:
             msg = "No content in response"
             raise ValueError(msg)
