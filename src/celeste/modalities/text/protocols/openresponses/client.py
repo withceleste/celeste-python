@@ -186,7 +186,8 @@ class OpenResponsesTextClient(OpenResponsesMixin, TextClient):
     def _init_request(self, inputs: TextInput) -> dict[str, Any]:
         """Initialize request with input content."""
         messages = request_messages(
-            provider=self.provider or self.protocol,
+            provider=self.provider,
+            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,

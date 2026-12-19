@@ -382,11 +382,7 @@ class ModalityClient[
         stream = stream_class(
             sse_iterator,
             transform_output=self._transform_output,
-            stream_metadata={
-                "model": self.model.id,
-                "provider": self.provider or self.protocol,
-                "modality": self.modality,
-            },
+            stream_metadata=self._request_metadata(),
             **parameters,
         )
         return telemetry.trace_stream(stream, span, metric_attributes=request_attrs)  # type: ignore[return-value]
@@ -480,24 +476,26 @@ class ModalityClient[
         """Validate and prepare artifacts in inputs and parameters."""
         return inputs, parameters
 
+    def _request_metadata(self) -> dict[str, Any]:
+        """Identify the request route consistently for streamed and unary outputs."""
+        metadata: dict[str, Any] = {"model": self.model.id, "modality": self.modality}
+        if self.provider is not None:
+            metadata["provider"] = self.provider
+        if self.protocol is not None:
+            metadata["protocol"] = self.protocol
+        return metadata
+
     def _build_metadata(self, response_data: dict[str, Any]) -> dict[str, Any]:
         """Build metadata dictionary from response data."""
         if self._content_fields:
             response_data = {
                 k: v for k, v in response_data.items() if k not in self._content_fields
             }
-        metadata: dict[str, Any] = {
-            "model": self.model.id,
-            "modality": self.modality,
-            "raw_response": response_data,
-        }
+        metadata = self._request_metadata()
+        metadata["raw_response"] = response_data
         response_model = response_data.get(self._response_model_key)
         if isinstance(response_model, str) and response_model.strip():
             metadata["response_model"] = response_model
-        if self.provider is not None:
-            metadata["provider"] = self.provider
-        if self.protocol is not None:
-            metadata["protocol"] = self.protocol
         return metadata
 
     def _handle_error_response(self, response: httpx.Response) -> None:

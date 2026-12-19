@@ -4,7 +4,7 @@ import json
 
 from pydantic import BaseModel
 
-from celeste.core import InputType
+from celeste.core import InputType, Protocol, Provider
 from celeste.tools import ToolResult
 from celeste.types import (
     AudioContent,
@@ -103,7 +103,8 @@ def _user_message(
 
 def request_messages(
     *,
-    provider: str | None = None,
+    provider: Provider | None = None,
+    protocol: Protocol | None = None,
     prompt: str | None = None,
     messages: list[Message | ToolResult] | None = None,
     image: ImageContent | None = None,
@@ -114,10 +115,12 @@ def request_messages(
     """Return full request messages, appending top-level media as a user turn."""
     result: list[Message | ToolResult] = []
     for message in messages or []:
-        if isinstance(message, Message) and message.replay_source is not None:
-            # Only the original backend can replay its native state.
-            update = {"replay_source": None}
-            if message.replay_source != provider:
+        if isinstance(message, Message) and (
+            message.provider is not None or message.protocol is not None
+        ):
+            # Only the original provider and protocol can replay native state.
+            update = {"provider": None, "protocol": None}
+            if message.provider != provider or message.protocol != protocol:
                 update.update(signature=None, container=None, reasoning=None)
             message = message.model_copy(update=update)
         result.append(message)

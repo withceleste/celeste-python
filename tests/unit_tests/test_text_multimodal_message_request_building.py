@@ -1,5 +1,7 @@
 """Unit tests for provider request building from multimodal messages."""
 
+from unittest.mock import patch
+
 import pytest
 from pydantic import SecretStr
 
@@ -14,6 +16,7 @@ from celeste import (
     TextPart,
     ToolCall,
     VideoPart,
+    create_client,
 )
 from celeste.artifacts import (
     AudioArtifact,
@@ -21,8 +24,8 @@ from celeste.artifacts import (
     ImageArtifact,
     VideoArtifact,
 )
-from celeste.auth import AuthHeader
-from celeste.core import Modality, Operation, Provider
+from celeste.auth import AuthHeader, NoAuth
+from celeste.core import Modality, Operation, Protocol, Provider
 from celeste.mime_types import (
     AudioMimeType,
     DocumentMimeType,
@@ -40,6 +43,7 @@ from celeste.modalities.text.providers.google.interactions import (
 from celeste.modalities.text.providers.mistral.client import MistralTextClient
 from celeste.modalities.text.providers.moonshot.client import MoonshotTextClient
 from celeste.modalities.text.providers.openai.client import OpenAITextClient
+from tests.unit_tests.conftest import async_iter
 
 
 def _model(provider: Provider) -> Model:
@@ -294,16 +298,20 @@ def test_openresponses_assistant_tool_call_preserves_message_content() -> None:
     assert request["input"][1]["name"] == "lookup"
 
 
-def test_native_replay_is_scoped_to_the_source_of_the_message() -> None:
-    claude = AnthropicTextClient(
-        model=_model(Provider.ANTHROPIC),
-        provider=Provider.ANTHROPIC,
-        auth=_auth(Provider.ANTHROPIC),
-    )
-    openai = OpenAITextClient(
-        model=_model(Provider.OPENAI),
-        provider=Provider.OPENAI,
-        auth=_auth(Provider.OPENAI),
+@pytest.mark.parametrize(
+    ("provider", "protocol", "model"),
+    [
+        (Provider.OPENAI, None, "gpt-4o-mini"),
+        (Provider.ANTHROPIC, Protocol.OPENRESPONSES, "claude-haiku-4-5"),
+        (None, Protocol.OPENRESPONSES, "custom"),
+    ],
+)
+async def test_native_replay_requires_the_same_provider_and_protocol(
+    provider: Provider | None, protocol: Protocol | None, model: str
+) -> None:
+    claude = create_client(Modality.TEXT, model="claude-haiku-4-5", auth=NoAuth())
+    responses = create_client(
+        Modality.TEXT, provider=provider, protocol=protocol, model=model, auth=NoAuth()
     )
     answer = TextOutput(
         content="Paris",
@@ -312,24 +320,36 @@ def test_native_replay_is_scoped_to_the_source_of_the_message() -> None:
             {"type": "text", "text": "Paris"},
         ],
         container={"id": "session"},
-        metadata={"provider": Provider.ANTHROPIC},
+        metadata=claude._build_metadata({}),
     )
     history = Message.model_validate_json(answer.message.model_dump_json())
     inputs = TextInput(messages=[history])
-    assert openai._init_request(inputs)["input"] == [
+    assert responses._init_request(inputs)["input"] == [
         {"role": "assistant", "content": "Paris"}
     ]
     native = claude._init_request(inputs)
     assert native["messages"][0]["content"] == answer.signature
     assert native["container"] == "session"
 
-    reply = TextOutput(
-        content="Berlin",
-        signature=[{"type": "reasoning", "id": "rs_test"}],
-        metadata={"provider": Provider.OPENAI},
-    )
-    reverse = claude._init_request(TextInput(messages=[reply.message]))
+    reasoning = {"type": "reasoning", "id": "rs_test"}
+    events = [
+        {"type": "response.output_text.delta", "delta": "Berlin"},
+        {"type": "response.completed", "response": {"output": [reasoning]}},
+    ]
+    with patch.object(
+        type(responses), "_make_stream_request", return_value=async_iter(events)
+    ):
+        stream = responses.stream.generate("Capital of Germany?")
+        _ = [chunk async for chunk in stream]
+
+    saved = Message.model_validate_json(stream.output.message.model_dump_json())
+    inputs = TextInput(messages=[saved])
+    reverse = claude._init_request(inputs)
     assert reverse["messages"][0]["content"] == [{"type": "text", "text": "Berlin"}]
+    assert responses._init_request(inputs)["input"] == [
+        reasoning,
+        {"role": "assistant", "content": "Berlin"},
+    ]
 
 
 @pytest.mark.parametrize(

@@ -99,7 +99,8 @@ class ChatCompletionsTextClient(ChatCompletionsMixin, TextClient):
     def _init_request(self, inputs: TextInput) -> dict[str, Any]:
         """Initialize request with Chat Completions message format."""
         messages = request_messages(
-            provider=self.provider or self.protocol,
+            provider=self.provider,
+            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,

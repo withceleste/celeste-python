@@ -115,7 +115,8 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
         contents: list[dict[str, Any]] = []
 
         for msg in request_messages(
-            provider=self.provider or self.protocol,
+            provider=self.provider,
+            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,
