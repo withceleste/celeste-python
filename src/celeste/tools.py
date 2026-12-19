@@ -198,7 +198,11 @@ class ToolError[Content](BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+TOOLS_BY_NAME = {tool.__name__: tool for tool in _TOOL_KINDS.values()}
+
+
 __all__ = [
+    "TOOLS_BY_NAME",
     "CodeExecution",
     "Tool",
     "ToolCall",

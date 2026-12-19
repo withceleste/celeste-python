@@ -133,3 +133,10 @@ def test_model_json_restores_validators_and_tools() -> None:
     assert restored == original
     with pytest.raises(ConstraintViolationError):
         restored.parameter_constraints["temperature"](2)
+
+
+def test_model_rejects_unknown_constraint_tags() -> None:
+    data = model("saved").model_dump()
+    data["parameter_constraints"] = {"temperature": {"type": "Unknown"}}
+    with pytest.raises(ValueError, match="Unknown constraint type"):
+        Model.model_validate(data)

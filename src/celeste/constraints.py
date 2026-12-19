@@ -21,31 +21,14 @@ from celeste.mime_types import (
     MimeType,
     VideoMimeType,
 )
-from celeste.tools import Tool, ToolChoice
+from celeste.tools import TOOLS_BY_NAME, Tool, ToolChoice
 from celeste.types import OutputSchema
 
 
 class Constraint(BaseModel, ABC):
     """Base constraint for parameter validation."""
 
-    _types: ClassVar[dict[str, type["Constraint"]]] = {}
     description: str | None = None
-
-    def __init_subclass__(cls) -> None:
-        """Index concrete constraints by the type tag used in model JSON."""
-        super().__init_subclass__()
-        if not cls.__name__.startswith("_"):
-            cls._types[cls.__name__] = cls
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Constraint":
-        """Restore the concrete validator named by a serialized constraint."""
-        name = data.get("type")
-        constraint = cls._types.get(name) if isinstance(name, str) else None
-        if constraint is None:
-            msg = f"Unknown constraint type: {name!r}"
-            raise ValueError(msg)
-        return constraint.model_validate(data)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -434,9 +417,9 @@ class ToolSupport(Constraint):
         """Resolve serialized tool names to the same classes used for validation."""
         if not isinstance(value, list):
             return value
-        tools = {tool.__name__: tool for tool in Tool.__subclasses__()}
         return [
-            tools.get(item, item) if isinstance(item, str) else item for item in value
+            TOOLS_BY_NAME.get(item, item) if isinstance(item, str) else item
+            for item in value
         ]
 
     @field_serializer("tools")
@@ -477,7 +460,34 @@ class ToolChoiceSupport(Constraint):
         return value
 
 
+CONSTRAINT_TYPES: dict[str, type[Constraint]] = {
+    constraint.__name__: constraint
+    for constraint in (
+        AudioConstraint,
+        AudiosConstraint,
+        Bool,
+        Choice,
+        Dimensions,
+        DocumentConstraint,
+        DocumentsConstraint,
+        Float,
+        ImageConstraint,
+        ImagesConstraint,
+        Int,
+        Pattern,
+        Range,
+        Schema,
+        Str,
+        ToolChoiceSupport,
+        ToolSupport,
+        VideoConstraint,
+        VideosConstraint,
+    )
+}
+
+
 __all__ = [
+    "CONSTRAINT_TYPES",
     "AudioConstraint",
     "AudiosConstraint",
     "Bool",
