@@ -17,9 +17,6 @@ class ImageInput(Input):
 class ImageFinishReason(FinishReason):
     """Images finish reason."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class ImageUsage(Usage):
     """Images usage metrics."""

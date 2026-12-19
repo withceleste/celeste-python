@@ -28,6 +28,7 @@ class FinishReason(BaseModel):
     """Base class for modality-specific finish reasons used in chunks and outputs."""
 
     reason: str | None = None
+    message: str | None = None
 
 
 class Usage(BaseModel):
