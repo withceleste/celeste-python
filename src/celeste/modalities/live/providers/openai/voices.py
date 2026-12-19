@@ -38,6 +38,7 @@ OPENAI_LIVE_VOICES = [
         "luciernaga",
         "marin",
         "meridian",
+        "nader",
         "nira",
         "noeul",
         "nuri",
