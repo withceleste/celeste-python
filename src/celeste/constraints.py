@@ -21,7 +21,7 @@ from celeste.mime_types import (
     MimeType,
     VideoMimeType,
 )
-from celeste.tools import TOOLS_BY_NAME, Tool, ToolChoice
+from celeste.tools import TOOL_TYPES, Tool, ToolChoice
 from celeste.types import OutputSchema
 
 
@@ -413,12 +413,12 @@ class ToolSupport(Constraint):
 
     @field_validator("tools", mode="before")
     @classmethod
-    def _restore_tools(cls, value: object) -> object:
+    def _deserialize_tools(cls, value: object) -> object:
         """Resolve serialized tool names to the same classes used for validation."""
         if not isinstance(value, list):
             return value
         return [
-            TOOLS_BY_NAME.get(item, item) if isinstance(item, str) else item
+            TOOL_TYPES.get(item, item) if isinstance(item, str) else item
             for item in value
         ]
 

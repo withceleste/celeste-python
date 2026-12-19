@@ -27,7 +27,7 @@ class Model(BaseModel):
 
     @field_validator("parameter_constraints", mode="before")
     @classmethod
-    def _restore_constraints(cls, value: object) -> object:
+    def _deserialize_constraints(cls, value: object) -> object:
         """Restore serialized constraints and keep existing instances intact."""
         if not isinstance(value, dict):
             return value
