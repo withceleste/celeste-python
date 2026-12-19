@@ -113,6 +113,7 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
 
         system_parts: list[dict[str, Any]] = []
         contents: list[dict[str, Any]] = []
+        tool_responses: list[dict[str, Any]] = []
 
         for msg in request_messages(
             prompt=inputs.prompt,
@@ -134,14 +135,11 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
                 }
                 if msg.tool_call_id:
                     function_response["id"] = msg.tool_call_id
-                if (
-                    not contents
-                    or not contents[-1]["parts"]
-                    or "functionResponse" not in contents[-1]["parts"][0]
-                ):
-                    contents.append({"role": "user", "parts": []})
-                contents[-1]["parts"].append({"functionResponse": function_response})
+                if not tool_responses:
+                    contents.append({"role": "user", "parts": tool_responses})
+                tool_responses.append({"functionResponse": function_response})
             else:
+                tool_responses = []
                 role = "model" if msg.role == Role.ASSISTANT else msg.role
                 sig_blocks = msg.signature
                 if (
