@@ -1,7 +1,8 @@
 """DeepSeek Chat API client mixin."""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from celeste.core import UsageField
 from celeste.protocols.chatcompletions import ChatCompletionsClient
 from celeste.providers.google.auth import GoogleADC
 
@@ -12,6 +13,14 @@ class DeepSeekChatClient(ChatCompletionsClient):
     """DeepSeek Chat Completions with Vertex AI endpoint routing."""
 
     _default_base_url: ClassVar[str] = config.BASE_URL
+
+    @staticmethod
+    def map_usage_fields(usage_data: dict[str, Any]) -> dict[str, int | float | None]:
+        """Use DeepSeek's cache hit count when the nested count is absent."""
+        usage = ChatCompletionsClient.map_usage_fields(usage_data)
+        if usage[UsageField.CACHED_TOKENS] is None:
+            usage[UsageField.CACHED_TOKENS] = usage_data.get("prompt_cache_hit_tokens")
+        return usage
 
     def _get_vertex_endpoint(self, deepseek_endpoint: str) -> str:
         """Map DeepSeek endpoint to Vertex AI endpoint."""

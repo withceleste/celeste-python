@@ -3,12 +3,14 @@
 from typing import Any
 
 from celeste.artifacts import AudioArtifact
+from celeste.exceptions import ConstraintViolationError
 from celeste.messages import content_to_text, message_parts, require_part
 from celeste.mime_types import AudioMimeType
 from celeste.parameters import ParameterMapper
 from celeste.protocols.openresponses.tools import parse_tool_calls
 from celeste.providers.openai.live import config
 from celeste.providers.openai.live.client import OpenAILiveClient as OpenAILiveMixin
+from celeste.providers.openai.live.parameters import audio_format
 from celeste.providers.openai.live.streaming import (
     OpenAILiveStream as _OpenAILiveStream,
 )
@@ -62,6 +64,15 @@ class OpenAILiveStream(_OpenAILiveStream, LiveStream):
 
     def _serialize_audio(self, audio: AudioArtifact) -> list[dict[str, Any]]:
         """Append raw bytes matching the startup audio format."""
+        requested = self._parameters.get("audio_format") or config.DEFAULT_AUDIO_FORMAT
+        expected = audio_format(requested) if isinstance(requested, str) else requested
+        if audio.mime_type is not None and audio.mime_type != expected["type"]:
+            msg = f"Expected {expected['type']} audio, got {audio.mime_type}"
+            raise ConstraintViolationError(msg)
+        rate = audio.metadata.get("sample_rate")
+        if rate is not None and rate != expected["rate"]:
+            msg = f"Expected audio sampled at {expected['rate']} Hz, got {rate}"
+            raise ConstraintViolationError(msg)
         return [{"type": "session.input_audio.append", "audio": audio.get_base64()}]
 
     def _aggregate_content(self, chunks: list[LiveChunk]) -> AudioArtifact:

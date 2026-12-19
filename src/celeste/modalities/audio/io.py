@@ -17,9 +17,6 @@ class AudioInput(Input):
 class AudioFinishReason(FinishReason):
     """Audio finish reason."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class AudioUsage(Usage):
     """Audio usage metrics.

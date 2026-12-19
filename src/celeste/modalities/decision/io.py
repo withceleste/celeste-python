@@ -53,9 +53,6 @@ class DecisionInput(Input):
 class DecisionFinishReason(FinishReason):
     """Decision finish reason."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class DecisionUsage(Usage):
     """Decision usage metrics."""

@@ -322,3 +322,14 @@ async def test_text_messages_are_not_sendable() -> None:
     with pytest.raises(NotImplementedError, match="messages"):
         await livestream.send("hello")
     await livestream.aclose()
+
+
+async def test_audio_frames_must_match_configured_format() -> None:
+    async with client().connect(audio_format=AudioMimeType.PCMU) as session:
+        with pytest.raises(ConstraintViolationError):
+            await session.send(AudioArtifact(data=b"a", mime_type=AudioMimeType.PCMA))
+        with pytest.raises(ConstraintViolationError):
+            await session.send(
+                AudioArtifact(data=b"a", metadata={"sample_rate": 24000})
+            )
+        await session.send(AudioArtifact(data=b"a", mime_type=AudioMimeType.PCMU))

@@ -58,7 +58,7 @@ def parse_grounding(blocks: list[dict[str, Any]]) -> Grounding | None:
         start = text_pos
         end = start + len(block_text)
         text_pos = end
-        for raw_citation in block.get("citations", []):
+        for raw_citation in block.get("citations") or []:
             if raw_citation.get("type") != "web_search_result_location":
                 continue
             url = raw_citation.get("url")

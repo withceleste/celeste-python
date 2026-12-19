@@ -94,11 +94,15 @@ def _get_jpeg_dimensions(data: bytes) -> tuple[int, int] | None:
         stream.seek(2)
 
         while True:
-            # Read marker
-            b = stream.read(2)
-            if len(b) < 2:
+            if stream.read(1) != b"\xff":
                 break
-            (marker,) = struct.unpack(">H", b)
+            # A marker prefix can be padded with additional FF bytes.
+            code = stream.read(1)
+            while code == b"\xff":
+                code = stream.read(1)
+            if not code:
+                break
+            marker = 0xFF00 | code[0]
 
             # SOS (Start of Scan) or EOI (End of Image) -> stop
             if marker == 0xFFDA or marker == 0xFFD9:

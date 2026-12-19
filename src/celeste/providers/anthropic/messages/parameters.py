@@ -94,7 +94,7 @@ class ToolsMapper(ParameterMapper[TextContent]):
                     raise ValueError(msg)
                 tools.append(mapper.map_tool(item))
             elif isinstance(item, dict) and "type" in item:
-                tools.append(item)
+                tools.append(item.copy())
             elif isinstance(item, dict) and "name" in item:
                 tools.append(self._map_user_tool(item))
             else:

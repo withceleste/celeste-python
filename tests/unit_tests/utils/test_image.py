@@ -72,6 +72,7 @@ def _jpeg(width: int, height: int, marker: bytes = b"\xff\xc0") -> bytes:
         (_webp(b"VP8X", 1920, 1080), (1920, 1080)),
         (_webp(b"VP8L", 800, 600), (800, 600)),
         (_jpeg(1024, 768), (1024, 768)),
+        (_jpeg(640, 480, b"\xff\xff\xff\xc0"), (640, 480)),
         (_jpeg(1920, 1080, b"\xff\xc2"), (1920, 1080)),
     ],
     ids=(
@@ -82,6 +83,7 @@ def _jpeg(width: int, height: int, marker: bytes = b"\xff\xc0") -> bytes:
         "webp-vp8x",
         "webp-vp8l",
         "jpeg",
+        "jpeg-padded",
         "jpeg-progressive",
     ),
 )

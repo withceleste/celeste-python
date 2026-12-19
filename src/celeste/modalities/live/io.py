@@ -17,9 +17,6 @@ class LiveInput(Input):
 class LiveFinishReason(FinishReason):
     """Live finish reason."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class LiveUsage(Usage):
     """Live usage metrics."""

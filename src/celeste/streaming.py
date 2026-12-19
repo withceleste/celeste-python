@@ -317,7 +317,7 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
             return None
         if isinstance(raw, self._finish_reason_class):
             return raw
-        return self._finish_reason_class(reason=raw.reason)
+        return self._finish_reason_class(reason=raw.reason, message=raw.message)
 
     def _build_stream_metadata(
         self, raw_events: list[dict[str, Any]]

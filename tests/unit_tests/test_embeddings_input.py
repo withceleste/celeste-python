@@ -44,3 +44,9 @@ def test_batches_cannot_silently_discard_other_inputs(
     else:
         with pytest.raises(ValidationError, match=f"Batch {batch_name}"):
             EmbeddingsInput(**batch, **{other_name: inputs[other_name]})
+
+
+@pytest.mark.parametrize("name", ["text", "images", "videos", "audio"])
+def test_empty_batch_is_not_an_input(name: str) -> None:
+    with pytest.raises(ValidationError, match="cannot be empty"):
+        EmbeddingsInput.model_validate({name: []})
