@@ -95,6 +95,7 @@ class APIMixin(ABC):
         self, extra_headers: dict[str, str] | None = None
     ) -> dict[str, str]:
         """Build standard JSON request headers with auth."""
+        # Media downloads rely on the transport seeing ambiguous identities.
         headers = self._merge_headers(
             {"Content-Type": ApplicationMimeType.JSON}, extra_headers
         )
@@ -114,7 +115,8 @@ class APIMixin(ABC):
         merged = headers.copy()
         names = {name.lower(): name for name in headers}
         for name, value in extra_headers.items():
-            merged[names.setdefault(name.lower(), name)] = value
+            key = names.setdefault(name.lower(), name)
+            merged[key] = value
         return merged
 
     @staticmethod

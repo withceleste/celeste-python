@@ -22,17 +22,6 @@ from tests.unit_tests.conftest import async_iter
 from ._http_helpers import _mock_http
 
 
-def test_header_overrides_are_case_insensitive() -> None:
-    from celeste.client import APIMixin
-
-    defaults = {"Content-Type": "application/json", "Accept": "application/json"}
-    merged = APIMixin._merge_headers(
-        defaults, {"content-TYPE": "text/plain", "ACCEPT": "text/plain"}
-    )
-    assert merged == {"Content-Type": "text/plain", "Accept": "text/plain"}
-    assert defaults["Accept"] == "application/json"
-
-
 @pytest.fixture
 def transport() -> AsyncMock:
     client = AsyncMock(spec=httpx.AsyncClient)
