@@ -1,17 +1,16 @@
 """Google Live API client mixin."""
 
-import asyncio
 import base64
 import json
 from collections.abc import AsyncGenerator
 from typing import Any, ClassVar
 
-from websockets.asyncio.client import ClientConnection, connect as ws_connect
-from websockets.exceptions import ConnectionClosed
+from websockets.asyncio.client import connect as ws_connect
 
 from celeste.client import APIMixin
 from celeste.core import UsageField
 from celeste.providers.google.auth import GoogleADC
+from celeste.utils.websocket import websocket_sender
 
 from . import config
 
@@ -149,33 +148,11 @@ class GoogleLiveClient(APIMixin):
                 )
             handoff: dict[str, Any] = {"outbound": None}
             yield handoff
-            ended = asyncio.Event()
-            sender = asyncio.create_task(
-                self._send_frames(ws, handoff["outbound"], ended)
-            )
-            try:
+            async with websocket_sender(ws, handoff["outbound"]):
                 yield ack
                 async for message in ws:
                     for event in _split_event(json.loads(message)):
                         yield _decode_audio(event)
-            except ConnectionClosed:
-                if not ended.is_set():
-                    raise
-            finally:
-                sender.cancel()
-                await asyncio.gather(sender, return_exceptions=True)
-
-    @staticmethod
-    async def _send_frames(
-        ws: ClientConnection,
-        outbound: asyncio.Queue[str | None],
-        ended: asyncio.Event,
-    ) -> None:
-        """Write queued frames in order; the end marker closes the socket."""
-        while (frame := await outbound.get()) is not None:
-            await ws.send(frame)
-        ended.set()
-        await ws.close()
 
     async def _make_request(
         self,
