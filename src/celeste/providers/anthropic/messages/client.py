@@ -96,9 +96,7 @@ class AnthropicMessagesClient(APIMixin):
                 for f in beta_features
             ]
             headers[config.HEADER_ANTHROPIC_BETA] = ",".join(beta_values)
-        if extra_headers:
-            headers.update(extra_headers)
-        return headers
+        return self._merge_headers(headers, extra_headers)
 
     def _build_request(
         self,
