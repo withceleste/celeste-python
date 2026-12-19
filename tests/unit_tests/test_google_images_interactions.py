@@ -17,7 +17,6 @@ from celeste.modalities.images.providers.google.interactions import (
 )
 from celeste.modalities.images.providers.google.vertex import GoogleVertexImagesClient
 from celeste.providers.google.auth import GoogleADC
-from celeste.providers.google.utils import build_media_part
 
 
 def _model() -> Model:
@@ -250,13 +249,11 @@ async def test_vertex_counts_only_output_images_in_a_candidate() -> None:
     ]
 
 
-def test_edit_source_precedes_references_and_uses_local_data() -> None:
+def test_edit_source_precedes_references() -> None:
     client = GoogleInteractionsImagesClient(
         model=_model(), provider=Provider.GOOGLE, auth=_api_key_auth()
     )
-    source = ImageArtifact(
-        data=b"abc", mime_type=ImageMimeType.PNG, url="https://example.org/stale.png"
-    )
+    source = ImageArtifact(data=b"abc", mime_type=ImageMimeType.PNG)
     ref = ImageArtifact(url="https://example.org/style.png")
     request = client._build_request(
         ImageInput(prompt="repaint", image=source), reference_images=[ref]
@@ -265,4 +262,3 @@ def test_edit_source_precedes_references_and_uses_local_data() -> None:
     assert image["data"] == source.get_base64()
     assert style["uri"] == ref.url
     assert prompt["text"] == "repaint"
-    assert build_media_part(source)["inline_data"]["data"] == image["data"]

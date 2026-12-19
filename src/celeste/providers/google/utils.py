@@ -62,19 +62,9 @@ def build_media_response(
     return data
 
 
-def _use_remote_uri(artifact: Artifact) -> bool:
-    """Use a remote reference only when there is no local content."""
-    return bool(
-        artifact.url
-        and artifact.url.strip()
-        and not artifact.data
-        and not (artifact.path and artifact.path.strip())
-    )
-
-
 def build_media_part(artifact: Artifact) -> dict[str, Any]:
     """Convert any media artifact to a Gemini inline_data/file_data part."""
-    if _use_remote_uri(artifact):
+    if artifact.url:
         part: dict[str, Any] = {"file_data": {"file_uri": artifact.url}}
         if artifact.mime_type:
             part["file_data"]["mime_type"] = artifact.mime_type.value
@@ -93,7 +83,7 @@ _INTERACTIONS_MIME_LITERALS = {"audio/mp4": "audio/m4a"}
 
 def build_content_part(artifact: Artifact, part_type: str) -> dict[str, Any]:
     """Convert any media artifact to an Interactions API content part."""
-    if _use_remote_uri(artifact):
+    if artifact.url:
         part: dict[str, Any] = {"type": part_type, "uri": artifact.url}
         if artifact.mime_type:
             part["mime_type"] = _interactions_mime(artifact.mime_type.value)
