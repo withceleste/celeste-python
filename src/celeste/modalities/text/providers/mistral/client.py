@@ -40,6 +40,7 @@ class MistralTextClient(MistralChatMixin, ChatCompletionsTextClient):
                 isinstance(source, Message)
                 and source.role == Role.ASSISTANT
                 and source.reasoning is not None
+                and not source.signature
             ):
                 # Reasoning models need their ThinkChunk replayed on later turns.
                 content = serialized.get("content") or []

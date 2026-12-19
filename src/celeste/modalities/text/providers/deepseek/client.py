@@ -36,6 +36,7 @@ class DeepSeekTextClient(DeepSeekChatMixin, ChatCompletionsTextClient):
                 isinstance(source, Message)
                 and source.role == Role.ASSISTANT
                 and source.reasoning is not None
+                and not source.signature
             ):
                 serialized["reasoning_content"] = source.reasoning
         return request

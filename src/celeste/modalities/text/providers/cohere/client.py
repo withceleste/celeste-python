@@ -4,6 +4,7 @@ from typing import Any
 
 from celeste.messages import (
     content_to_text,
+    message_fields,
     message_parts,
     request_messages,
     require_part,
@@ -76,12 +77,7 @@ class CohereTextClient(CohereChatMixin, TextClient):
                     else content_to_text(result),
                 }
             else:
-                msg = message.model_dump(
-                    exclude={"content", "tool_calls", "reasoning", "signature"},
-                    exclude_none=True,
-                    mode="json",
-                    serialize_as_any=True,
-                )
+                msg = message_fields(message)
                 msg["content"] = cohere_content(message.content)
                 if message.tool_calls:
                     msg["tool_calls"] = [
