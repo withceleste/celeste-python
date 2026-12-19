@@ -27,6 +27,8 @@ class EmbeddingsInput(Input):
             msg = "At least one of text, images, videos, or audio must be provided"
             raise ValueError(msg)
         for name, value in provided.items():
+            if isinstance(value, list) and not value:
+                raise ValueError(f"Batch {name} cannot be empty")
             if isinstance(value, list) and len(provided) > 1:
                 raise ValueError(f"Batch {name} cannot be combined with other inputs")
         return self
