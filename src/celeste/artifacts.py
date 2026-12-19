@@ -21,10 +21,10 @@ from pydantic import (
 from celeste.auth import Authentication
 from celeste.http import download_bytes
 from celeste.mime_types import (
+    ArtifactMimeType,
     AudioMimeType,
     DocumentMimeType,
     ImageMimeType,
-    MimeType,
     VideoMimeType,
 )
 from celeste.providers import resolve_download
@@ -61,7 +61,7 @@ class Artifact(BaseModel):
     url: str | None = None
     data: bytes | None = None
     path: str | None = None
-    mime_type: MimeType | None = None
+    mime_type: ArtifactMimeType | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     _download: _Download = PrivateAttr(default_factory=_Download)
 
@@ -70,7 +70,10 @@ class Artifact(BaseModel):
     def decode_base64_data(cls, v: bytes | str | None) -> bytes | None:
         """Decode base64 string to bytes when constructing from JSON."""
         if isinstance(v, str):
-            return base64.b64decode(v)
+            # Some image responses contain empty, padding-only parts.
+            if not v.strip().strip("="):
+                return b""
+            return base64.b64decode(v, validate=True)
         return v
 
     @field_serializer("data", when_used="json")
@@ -83,11 +86,14 @@ class Artifact(BaseModel):
     @property
     def has_content(self) -> bool:
         """Check if artifact has any content."""
-        return bool(
-            (self.url and self.url.strip())
-            or self.data
-            or (self.path and self.path.strip())
-        )
+        return bool(self.data or (self.path and self.path.strip()) or self.remote_url)
+
+    @property
+    def remote_url(self) -> str | None:
+        """Use the URL only when no local content is available."""
+        if self.data or (self.path and self.path.strip()):
+            return None
+        return self.url if self.url and self.url.strip() else None
 
     def get_bytes(self) -> bytes:
         """Get raw bytes, reading from path if needed.
@@ -97,7 +103,7 @@ class Artifact(BaseModel):
         """
         if self.data:
             return self.data
-        if self.path:
+        if self.path and self.path.strip():
             with open(self.path, "rb") as f:
                 return f.read()
         msg = "Artifact must have data or path to get bytes"

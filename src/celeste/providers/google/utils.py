@@ -64,8 +64,8 @@ def build_media_response(
 
 def build_media_part(artifact: Artifact) -> dict[str, Any]:
     """Convert any media artifact to a Gemini inline_data/file_data part."""
-    if artifact.url:
-        part: dict[str, Any] = {"file_data": {"file_uri": artifact.url}}
+    if url := artifact.remote_url:
+        part: dict[str, Any] = {"file_data": {"file_uri": url}}
         if artifact.mime_type:
             part["file_data"]["mime_type"] = artifact.mime_type.value
         return part
@@ -83,8 +83,8 @@ _INTERACTIONS_MIME_LITERALS = {"audio/mp4": "audio/m4a"}
 
 def build_content_part(artifact: Artifact, part_type: str) -> dict[str, Any]:
     """Convert any media artifact to an Interactions API content part."""
-    if artifact.url:
-        part: dict[str, Any] = {"type": part_type, "uri": artifact.url}
+    if url := artifact.remote_url:
+        part: dict[str, Any] = {"type": part_type, "uri": url}
         if artifact.mime_type:
             part["mime_type"] = _interactions_mime(artifact.mime_type.value)
         return part
