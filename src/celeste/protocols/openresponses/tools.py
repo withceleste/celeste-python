@@ -40,25 +40,27 @@ class WebSearchMapper(ToolMapper):
 TOOL_MAPPERS: list[ToolMapper] = [WebSearchMapper()]
 
 
-def unfinished_call(item: dict[str, Any], response: dict[str, Any]) -> bool:
+def is_unfinished_call(item: dict[str, Any], response: dict[str, Any]) -> bool:
     """Distinguish truncated calls from programs waiting for a tool result."""
     if item.get("type") != "function_call":
         return False
-    if item.get("status") != "in_progress":
-        return item.get("status") == "incomplete"
+    status = item.get("status")
+    if status != "in_progress":
+        return status == "incomplete"
+    # A completed program can be waiting on a client-side function.
     caller = item.get("caller")
-    return not (
-        response.get("status") == "completed"
-        and isinstance(caller, dict)
-        and caller.get("type") == "program"
-    )
+    if not isinstance(caller, dict) or caller.get("type") != "program":
+        return True
+    return response.get("status") != "completed"
 
 
 def parse_tool_calls(response_data: dict[str, Any]) -> list[ToolCall]:
     """Parse executable tool calls, leaving unfinished items in the raw response."""
     tool_calls: list[ToolCall] = []
     for item in response_data.get("output", []):
-        if item.get("type") != "function_call" or unfinished_call(item, response_data):
+        if item.get("type") != "function_call" or is_unfinished_call(
+            item, response_data
+        ):
             continue
         arguments = _parse_tool_arguments(
             item.get("arguments"), name=item.get("name", "")
@@ -114,7 +116,7 @@ def native_replay_output(response: dict[str, Any]) -> list[dict[str, Any]]:
         item.get("type") not in {"message", "function_call"} or item.get("caller")
         for item in output
     ):
-        return [item for item in output if not unfinished_call(item, response)]
+        return [item for item in output if not is_unfinished_call(item, response)]
     return []
 
 
@@ -142,10 +144,10 @@ def parse_annotations(output: list[dict[str, Any]]) -> list[dict[str, Any]]:
 __all__ = [
     "TOOL_MAPPERS",
     "WebSearchMapper",
+    "is_unfinished_call",
     "native_replay_output",
     "parse_annotations",
     "parse_content",
     "parse_reasoning",
     "parse_tool_calls",
-    "unfinished_call",
 ]
