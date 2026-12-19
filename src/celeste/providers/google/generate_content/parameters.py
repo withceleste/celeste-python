@@ -312,33 +312,8 @@ class ResponseJsonSchemaMapper(ParameterMapper[TextContent]):
             json_schema = {"type": "array", "items": items_schema_clean}
             if defs:
                 json_schema["$defs"] = defs
-        else:
-            json_schema = output_schema.model_json_schema()
-
-        json_schema = self._remove_unsupported_fields(json_schema)
-        return json_schema
-
-    def _remove_unsupported_fields(self, schema: dict[str, Any]) -> dict[str, Any]:
-        """Remove unsupported metadata fields from schema."""
-        result: dict[str, Any] = {}
-
-        for key, value in schema.items():
-            if key == "title":
-                continue
-
-            if isinstance(value, dict):
-                result[key] = self._remove_unsupported_fields(value)
-            elif isinstance(value, list):
-                result[key] = [
-                    self._remove_unsupported_fields(item)
-                    if isinstance(item, dict)
-                    else item
-                    for item in value
-                ]
-            else:
-                result[key] = value
-
-        return result
+            return json_schema
+        return output_schema.model_json_schema()
 
 
 __all__ = [
