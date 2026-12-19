@@ -6,7 +6,7 @@ from asgiref.sync import async_to_sync
 
 from celeste.artifacts import ImageArtifact
 from celeste.client import ModalityClient
-from celeste.core import Modality
+from celeste.core import Modality, Operation
 from celeste.types import ImageContent
 
 from .io import ImageChunk, ImageFinishReason, ImageInput, ImageOutput, ImageUsage
@@ -32,6 +32,12 @@ class ImagesClient(
         """Return the Output class for images modality."""
         return ImageOutput
 
+    def _check_generation_support(self) -> None:
+        """Reject generation on models that only edit or upscale."""
+        if not self.model.supports(self.modality, Operation.GENERATE):
+            msg = f"Model {self.model.id} does not support image generation"
+            raise NotImplementedError(msg)
+
     async def generate(
         self,
         prompt: str,
@@ -41,6 +47,7 @@ class ImagesClient(
         **parameters: Unpack[ImageParameters],
     ) -> ImageOutput:
         """Generate images from prompt."""
+        self._check_generation_support()
         inputs = ImageInput(prompt=prompt)
         return await self._predict(
             inputs,
@@ -49,6 +56,14 @@ class ImagesClient(
             extra_headers=extra_headers,
             **parameters,
         )
+
+    def _check_editing_support(self) -> None:
+        """Check both the adapter and the selected model."""
+        if self._edit_endpoint is None or not self.model.supports(
+            self.modality, Operation.EDIT
+        ):
+            msg = f"Model {self.model.id} does not support image editing"
+            raise NotImplementedError(msg)
 
     async def edit(
         self,
@@ -60,9 +75,7 @@ class ImagesClient(
         **parameters: Unpack[ImageParameters],
     ) -> ImageOutput:
         """Edit an image with text instructions."""
-        if self._edit_endpoint is None:
-            msg = f"Model {self.model.id} does not support image editing"
-            raise NotImplementedError(msg)
+        self._check_editing_support()
         inputs = ImageInput(prompt=prompt, image=image)
         return await self._predict(
             inputs,
@@ -122,6 +135,7 @@ class ImagesStreamNamespace:
         **parameters: Unpack[ImageParameters],
     ) -> ImagesStream:
         """Stream image generation."""
+        self._client._check_generation_support()
         inputs = ImageInput(prompt=prompt)
         return self._client._stream(
             inputs,
@@ -141,9 +155,7 @@ class ImagesStreamNamespace:
         **parameters: Unpack[ImageParameters],
     ) -> ImagesStream:
         """Stream image editing."""
-        if self._client._edit_endpoint is None:
-            msg = f"Model {self._client.model.id} does not support image editing"
-            raise NotImplementedError(msg)
+        self._client._check_editing_support()
         inputs = ImageInput(prompt=prompt, image=image)
         return self._client._stream(
             inputs,

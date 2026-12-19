@@ -143,6 +143,8 @@ def _resolve_model(
             )
         return found
 
+    if model.provider is None and provider is not None:
+        return model.model_copy(update={"provider": provider})
     return model
 
 
@@ -269,8 +271,12 @@ def create_client(
         msg = "'modality' must be provided"
         raise ValueError(msg)
 
-    # Default to openresponses when base_url is given without protocol or provider
-    if base_url is not None and protocol is None and provider is None:
+    if (
+        base_url is not None
+        and protocol is None
+        and provider is None
+        and (modality, Protocol.OPENRESPONSES) in _CLIENT_MAP
+    ):
         protocol = Protocol.OPENRESPONSES
 
     resolved_model = _resolve_model(
@@ -281,6 +287,8 @@ def create_client(
         protocol=protocol,
     )
 
+    if protocol is None and not resolved_model.supports(modality, operation):
+        raise ModelNotFoundError(model_id=resolved_model.id, modality=modality)
     if provider is None and protocol is None:
         provider = resolved_model.provider
 
