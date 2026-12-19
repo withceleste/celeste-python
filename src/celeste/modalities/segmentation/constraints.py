@@ -19,3 +19,6 @@ class VisualPromptsConstraint(Constraint):
             msg = "Expected a list of visual prompts"
             raise ConstraintViolationError(msg)
         return value
+
+
+__all__ = ["VisualPromptsConstraint"]
