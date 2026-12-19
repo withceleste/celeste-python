@@ -71,10 +71,11 @@ def build_data_url(artifact: Artifact) -> str:
 def split_sample_rate(mime_type: str) -> tuple[str, int | None]:
     """Split "audio/pcm;rate=24000" into the MIME type and its sample rate."""
     mime, *params = (part.strip() for part in mime_type.split(";"))
-    rate = next(
-        (int(p.removeprefix("rate=")) for p in params if p.startswith("rate=")), None
-    )
-    return mime, rate
+    for param in params:
+        key, separator, value = param.partition("=")
+        if separator and key.strip().lower() == "rate":
+            return mime, int(value.strip().strip('"'))
+    return mime, None
 
 
 __all__ = [
