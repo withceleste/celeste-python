@@ -1,7 +1,5 @@
 """Unit tests for provider request building from multimodal messages."""
 
-from unittest.mock import patch
-
 import pytest
 from pydantic import SecretStr
 
@@ -25,25 +23,23 @@ from celeste.artifacts import (
     VideoArtifact,
 )
 from celeste.auth import AuthHeader, NoAuth
-from celeste.core import Modality, Operation, Protocol, Provider
+from celeste.core import Modality, Operation, Provider
 from celeste.mime_types import (
     AudioMimeType,
     DocumentMimeType,
     ImageMimeType,
     VideoMimeType,
 )
-from celeste.modalities.text.client import TextClient
 from celeste.modalities.text.io import TextInput, TextOutput
 from celeste.modalities.text.providers.anthropic.client import AnthropicTextClient
 from celeste.modalities.text.providers.cohere.client import CohereTextClient
-from celeste.modalities.text.providers.deepseek.client import DeepSeekTextClient
 from celeste.modalities.text.providers.google.interactions import (
     GoogleInteractionsTextClient,
 )
 from celeste.modalities.text.providers.mistral.client import MistralTextClient
 from celeste.modalities.text.providers.moonshot.client import MoonshotTextClient
 from celeste.modalities.text.providers.openai.client import OpenAITextClient
-from tests.unit_tests.conftest import async_iter
+from celeste.providers.google.auth import GoogleADC
 
 
 def _model(provider: Provider) -> Model:
@@ -298,21 +294,9 @@ def test_openresponses_assistant_tool_call_preserves_message_content() -> None:
     assert request["input"][1]["name"] == "lookup"
 
 
-@pytest.mark.parametrize(
-    ("provider", "protocol", "model"),
-    [
-        (Provider.OPENAI, None, "gpt-4o-mini"),
-        (Provider.ANTHROPIC, Protocol.OPENRESPONSES, "claude-haiku-4-5"),
-        (None, Protocol.OPENRESPONSES, "custom"),
-    ],
-)
-async def test_native_replay_requires_the_same_provider_and_protocol(
-    provider: Provider | None, protocol: Protocol | None, model: str
-) -> None:
+def test_claude_and_responses_only_replay_their_own_blocks() -> None:
     claude = create_client(Modality.TEXT, model="claude-haiku-4-5", auth=NoAuth())
-    responses = create_client(
-        Modality.TEXT, provider=provider, protocol=protocol, model=model, auth=NoAuth()
-    )
+    openai = create_client(Modality.TEXT, model="gpt-4o-mini", auth=NoAuth())
     answer = TextOutput(
         content="Paris",
         signature=[
@@ -320,55 +304,85 @@ async def test_native_replay_requires_the_same_provider_and_protocol(
             {"type": "text", "text": "Paris"},
         ],
         container={"id": "session"},
-        metadata=claude._build_metadata({}),
     )
-    history = Message.model_validate_json(answer.message.model_dump_json())
-    inputs = TextInput(messages=[history])
-    assert responses._init_request(inputs)["input"] == [
+    saved = Message.model_validate_json(answer.message.model_dump_json())
+    inputs = TextInput(messages=[saved])
+    assert openai._init_request(inputs)["input"] == [
         {"role": "assistant", "content": "Paris"}
     ]
     native = claude._init_request(inputs)
     assert native["messages"][0]["content"] == answer.signature
     assert native["container"] == "session"
 
-    reasoning = {"type": "reasoning", "id": "rs_test"}
-    events = [
-        {"type": "response.output_text.delta", "delta": "Berlin"},
-        {"type": "response.completed", "response": {"output": [reasoning]}},
+    reply = TextOutput(content="Berlin", signature=[{"type": "reasoning", "id": "rs"}])
+    inputs = TextInput(messages=[reply.message])
+    assert claude._init_request(inputs)["messages"][0]["content"] == [
+        {"type": "text", "text": "Berlin"}
     ]
-    with patch.object(
-        type(responses), "_make_stream_request", return_value=async_iter(events)
-    ):
-        stream = responses.stream.generate("Capital of Germany?")
-        _ = [chunk async for chunk in stream]
-
-    saved = Message.model_validate_json(stream.output.message.model_dump_json())
-    inputs = TextInput(messages=[saved])
-    reverse = claude._init_request(inputs)
-    assert reverse["messages"][0]["content"] == [{"type": "text", "text": "Berlin"}]
-    assert responses._init_request(inputs)["input"] == [
-        reasoning,
+    assert openai._init_request(inputs)["input"] == [
+        {"type": "reasoning", "id": "rs"},
         {"role": "assistant", "content": "Berlin"},
     ]
 
 
-@pytest.mark.parametrize(
-    ("client_type", "provider"),
-    [
-        (DeepSeekTextClient, Provider.DEEPSEEK),
-        (MoonshotTextClient, Provider.MOONSHOT),
-        (MistralTextClient, Provider.MISTRAL),
-    ],
-)
-def test_chat_completions_omits_foreign_reasoning(
-    client_type: type[TextClient],
-    provider: Provider,
-) -> None:
-    client = client_type(
-        model=_model(provider), provider=provider, auth=_auth(provider)
+def test_google_replay_distinguishes_vertex_parts_from_interactions_steps() -> None:
+    model = "gemini-3.5-flash-lite"
+    vertex = create_client(
+        Modality.TEXT, model=model, auth=GoogleADC(project_id="test")
     )
+    interactions = create_client(Modality.TEXT, model=model, auth=NoAuth())
     answer = TextOutput(
-        content="Paris", reasoning="Plan", metadata={"provider": Provider.ANTHROPIC}
+        content="Paris", signature=[{"text": "Paris", "thoughtSignature": "signed"}]
+    )
+    request = interactions._init_request(TextInput(messages=[answer.message]))
+    assert request["input"] == [
+        {"type": "model_output", "content": [{"type": "text", "text": "Paris"}]}
+    ]
+    reply = TextOutput(
+        content="Berlin", signature=[{"type": "thought", "signature": "sig"}]
+    )
+    request = vertex._init_request(TextInput(messages=[reply.message]))
+    assert request["contents"] == [{"role": "model", "parts": [{"text": "Berlin"}]}]
+
+
+def test_file_search_call_replays_only_in_its_native_format() -> None:
+    interactions = create_client(
+        Modality.TEXT, model="gemini-3.5-flash-lite", auth=NoAuth()
+    )
+    openai = create_client(Modality.TEXT, model="gpt-4o-mini", auth=NoAuth())
+    search = {"type": "file_search_call", "id": "search"}
+    steps = [search, {"type": "file_search_result", "call_id": "search"}]
+    inputs = TextInput(messages=[TextOutput(content="Paris", signature=steps).message])
+    assert interactions._init_request(inputs)["input"][:2] == steps
+    assert openai._init_request(inputs)["input"] == [
+        {"role": "assistant", "content": "Paris"}
+    ]
+
+    output = [
+        {**search, "status": "completed", "queries": ["capital"]},
+        {
+            "type": "message",
+            "role": "assistant",
+            "content": [{"type": "output_text", "text": "Paris"}],
+        },
+    ]
+    inputs = TextInput(messages=[TextOutput(content="Paris", signature=output).message])
+    assert openai._init_request(inputs)["input"] == output
+    assert interactions._init_request(inputs)["input"] == [
+        {"type": "model_output", "content": [{"type": "text", "text": "Paris"}]}
+    ]
+
+
+@pytest.mark.parametrize(
+    "provider", [Provider.DEEPSEEK, Provider.MOONSHOT, Provider.MISTRAL]
+)
+def test_chat_completions_omits_signed_thinking(provider: Provider) -> None:
+    client = create_client(Modality.TEXT, model=_model(provider), auth=NoAuth())
+    answer = TextOutput(
+        content="Paris",
+        reasoning="Plan",
+        signature=[{"type": "thinking", "thinking": "Plan", "signature": "sig"}],
+        container={"id": "session"},
     )
     request = client._init_request(TextInput(messages=[answer.message]))
     assert request["messages"] == [{"role": "assistant", "content": "Paris"}]

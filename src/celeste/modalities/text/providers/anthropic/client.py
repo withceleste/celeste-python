@@ -132,8 +132,6 @@ class AnthropicTextClient(AnthropicMessagesMixin, TextClient):
         container_id: str | None = None
 
         for message in request_messages(
-            provider=self.provider,
-            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,
@@ -182,6 +180,8 @@ class AnthropicTextClient(AnthropicMessagesMixin, TextClient):
 
             if role == Role.ASSISTANT and (message.tool_calls or message.signature):
                 sig_blocks = message.signature or []
+                if not needs_native_replay(sig_blocks):
+                    sig_blocks = []
                 if any(
                     b.get("type") not in {"thinking", "redacted_thinking"}
                     for b in sig_blocks

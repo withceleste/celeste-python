@@ -3,6 +3,7 @@
 from typing import Any
 
 from celeste.messages import (
+    message_fields,
     message_parts,
     request_messages,
     require_part,
@@ -58,8 +59,6 @@ class CohereTextClient(CohereChatMixin, TextClient):
 
         messages = []
         for message in request_messages(
-            provider=self.provider,
-            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,
@@ -76,12 +75,7 @@ class CohereTextClient(CohereChatMixin, TextClient):
                 )
                 msg["content"] = tool_result_object(message)
             else:
-                msg = message.model_dump(
-                    exclude={"content", "tool_calls", "reasoning", "signature"},
-                    exclude_none=True,
-                    mode="json",
-                    serialize_as_any=True,
-                )
+                msg = message_fields(message)
                 msg["content"] = cohere_content(message.content)
             messages.append(msg)
         return {"messages": messages}

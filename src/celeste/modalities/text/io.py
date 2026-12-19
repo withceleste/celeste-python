@@ -67,7 +67,6 @@ class TextOutput(Output[TextContent]):
     @property
     def message(self) -> Message:
         """The assistant message for multi-turn conversations."""
-        has_native_state = bool(self.signature or self.container or self.reasoning)
         return Message(
             role=Role.ASSISTANT,
             content=content_to_text(self.content),
@@ -75,8 +74,6 @@ class TextOutput(Output[TextContent]):
             reasoning=self.reasoning,
             signature=self.signature,
             container=self.container,
-            provider=self.metadata.get("provider") if has_native_state else None,
-            protocol=self.metadata.get("protocol") if has_native_state else None,
         )
 
 

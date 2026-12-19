@@ -4,7 +4,7 @@ import json
 
 from pydantic import BaseModel
 
-from celeste.core import InputType, Protocol, Provider
+from celeste.core import InputType
 from celeste.tools import ToolResult
 from celeste.types import (
     AudioContent,
@@ -29,6 +29,16 @@ def _as_list[T](value: T | list[T] | None) -> list[T]:
     if isinstance(value, list):
         return value
     return [value]
+
+
+def message_fields(message: Message) -> dict[str, object]:
+    """Serialize the role and extra fields shared by chat APIs."""
+    return message.model_dump(
+        exclude={"content", "tool_calls", "reasoning", "signature", "container"},
+        exclude_none=True,
+        mode="json",
+        serialize_as_any=True,
+    )
 
 
 def message_parts(content: MessageContent) -> list[MessagePart]:
@@ -103,8 +113,6 @@ def _user_message(
 
 def request_messages(
     *,
-    provider: Provider | None = None,
-    protocol: Protocol | None = None,
     prompt: str | None = None,
     messages: list[Message | ToolResult] | None = None,
     image: ImageContent | None = None,
@@ -113,18 +121,7 @@ def request_messages(
     document: DocumentContent | None = None,
 ) -> list[Message | ToolResult]:
     """Return full request messages, appending top-level media as a user turn."""
-    result: list[Message | ToolResult] = []
-    for message in messages or []:
-        if isinstance(message, Message) and (
-            message.provider is not None or message.protocol is not None
-        ):
-            # Only the original provider and protocol can replay native state.
-            update = {"provider": None, "protocol": None}
-            if message.provider != provider or message.protocol != protocol:
-                update.update(signature=None, container=None, reasoning=None)
-            message = message.model_copy(update=update)
-        result.append(message)
-
+    result = list(messages or [])
     extra_message = _user_message(
         prompt=prompt,
         image=image,
@@ -184,6 +181,7 @@ def require_part(provider: str, part: MessagePart, allowed: tuple[type, ...]) ->
 __all__ = [
     "content_to_text",
     "media_types",
+    "message_fields",
     "message_parts",
     "request_messages",
     "require_part",

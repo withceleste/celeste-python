@@ -11,7 +11,7 @@ from celeste.artifacts import (
     ImageArtifact,
     VideoArtifact,
 )
-from celeste.core import InputType, Protocol, Provider
+from celeste.core import InputType
 
 type JsonValue = (
     str | int | float | bool | dict[str, JsonValue] | list[JsonValue] | None
@@ -195,8 +195,6 @@ class Message(BaseModel):
     reasoning: str | None = None
     signature: list[dict[str, Any]] | None = None
     container: dict[str, Any] | None = None
-    provider: Provider | None = None
-    protocol: Protocol | None = None
 
 
 __all__ = [

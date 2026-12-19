@@ -8,9 +8,9 @@ from celeste.providers.mistral.chat.streaming import (
     MistralChatStream as _MistralChatStream,
     _extract_thinking_text,
 )
-from celeste.tools import ToolResult
 from celeste.types import Message, Role, TextContent
 
+from ...io import TextInput
 from ...protocols.chatcompletions.client import (
     ChatCompletionsTextClient,
     ChatCompletionsTextStream as _ChatCompletionsTextStream,
@@ -30,28 +30,32 @@ class MistralTextClient(MistralChatMixin, ChatCompletionsTextClient):
     def parameter_mappers(cls) -> list[ParameterMapper[TextContent]]:
         return MISTRAL_PARAMETER_MAPPERS
 
-    def _serialize_message(self, message: Message | ToolResult) -> dict[str, Any]:
-        """Replay assistant reasoning as a ThinkChunk."""
-        serialized = super()._serialize_message(message)
-        if (
-            isinstance(message, Message)
-            and message.role == Role.ASSISTANT
-            and message.reasoning is not None
+    def _init_request(self, inputs: TextInput) -> dict[str, Any]:
+        """Initialize request, replaying each reasoning turn's ThinkChunk."""
+        request = super()._init_request(inputs)
+        for source, serialized in zip(
+            inputs.messages or [], request["messages"], strict=False
         ):
-            # Reasoning models need their ThinkChunk replayed on later turns.
-            content = serialized.get("content") or []
-            serialized["content"] = [
-                {
-                    "type": "thinking",
-                    "thinking": [{"type": "text", "text": message.reasoning}],
-                },
-                *(
-                    [{"type": "text", "text": content}]
-                    if isinstance(content, str)
-                    else content
-                ),
-            ]
-        return serialized
+            if (
+                isinstance(source, Message)
+                and source.role == Role.ASSISTANT
+                and source.reasoning is not None
+                and not source.signature
+            ):
+                # Reasoning models need their ThinkChunk replayed on later turns.
+                content = serialized.get("content") or []
+                serialized["content"] = [
+                    {
+                        "type": "thinking",
+                        "thinking": [{"type": "text", "text": source.reasoning}],
+                    },
+                    *(
+                        [{"type": "text", "text": content}]
+                        if isinstance(content, str)
+                        else content
+                    ),
+                ]
+        return request
 
     def _parse_content(
         self,

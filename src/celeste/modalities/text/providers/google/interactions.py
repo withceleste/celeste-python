@@ -129,8 +129,6 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
         turns: list[dict[str, Any]] = []
 
         for msg in request_messages(
-            provider=self.provider,
-            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,
@@ -158,8 +156,15 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
                 continue
 
             turn_type = "model_output" if msg.role == Role.ASSISTANT else "user_input"
-            for sig_block in msg.signature or []:
-                turns.append(sig_block)
+            if msg.signature and any(
+                is_native_replay_step(step) for step in msg.signature
+            ):
+                turns.extend(msg.signature)
+                if any(
+                    step.get("type") in {"model_output", "function_call"}
+                    for step in msg.signature
+                ):
+                    continue
             content_parts = content_to_parts(msg.content)
             if content_parts:
                 turns.append({"type": turn_type, "content": content_parts})

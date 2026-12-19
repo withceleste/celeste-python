@@ -115,8 +115,6 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
         contents: list[dict[str, Any]] = []
 
         for msg in request_messages(
-            provider=self.provider,
-            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,
@@ -162,7 +160,7 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
                 ):
                     contents.append({"role": role, "parts": sig_blocks})
                     continue
-                msg_parts = list(sig_blocks) if sig_blocks else []
+                msg_parts = [part for part in sig_blocks or [] if part.get("thought")]
                 msg_parts.extend(content_to_parts(msg.content))
                 if msg.tool_calls:
                     for tc in msg.tool_calls:

@@ -6,6 +6,7 @@ from typing import Any
 from celeste.grounding import Grounding
 from celeste.messages import (
     content_to_text,
+    message_fields,
     message_parts,
     request_messages,
     require_part,
@@ -79,6 +80,41 @@ def _serialize_content(content: Any) -> Any:
     return items
 
 
+def _serialize_messages(
+    messages: list[Message | ToolResult],
+) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for msg in messages:
+        if isinstance(msg, ToolResult):
+            items.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": msg.tool_call_id,
+                    "content": content_to_text(msg.content),
+                }
+            )
+        elif msg.role == Role.ASSISTANT and msg.tool_calls:
+            msg_dict = message_fields(msg)
+            msg_dict["content"] = _serialize_content(msg.content)
+            msg_dict["tool_calls"] = [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {
+                        "name": tc.name,
+                        "arguments": json.dumps(tc.arguments),
+                    },
+                }
+                for tc in msg.tool_calls
+            ]
+            items.append(msg_dict)
+        else:
+            msg_dict = message_fields(msg)
+            msg_dict["content"] = _serialize_content(msg.content)
+            items.append(msg_dict)
+    return items
+
+
 class ChatCompletionsTextStream(_ChatCompletionsStream, TextStream):
     """Chat Completions streaming for text modality."""
 
@@ -99,8 +135,6 @@ class ChatCompletionsTextClient(ChatCompletionsMixin, TextClient):
     def _init_request(self, inputs: TextInput) -> dict[str, Any]:
         """Initialize request with Chat Completions message format."""
         messages = request_messages(
-            provider=self.provider,
-            protocol=self.protocol,
             prompt=inputs.prompt,
             messages=inputs.messages,
             image=inputs.image,
@@ -108,37 +142,7 @@ class ChatCompletionsTextClient(ChatCompletionsMixin, TextClient):
             audio=inputs.audio,
             document=inputs.document,
         )
-        return {"messages": [self._serialize_message(message) for message in messages]}
-
-    def _serialize_message(self, message: Message | ToolResult) -> dict[str, Any]:
-        """Serialize a single turn in Chat Completions format."""
-        if isinstance(message, ToolResult):
-            return {
-                "role": "tool",
-                "tool_call_id": message.tool_call_id,
-                "content": content_to_text(message.content),
-            }
-
-        serialized = message.model_dump(
-            exclude={"content", "tool_calls", "reasoning", "signature"},
-            exclude_none=True,
-            mode="json",
-            serialize_as_any=True,
-        )
-        serialized["content"] = _serialize_content(message.content)
-        if message.role == Role.ASSISTANT and message.tool_calls:
-            serialized["tool_calls"] = [
-                {
-                    "id": call.id,
-                    "type": "function",
-                    "function": {
-                        "name": call.name,
-                        "arguments": json.dumps(call.arguments),
-                    },
-                }
-                for call in message.tool_calls
-            ]
-        return serialized
+        return {"messages": _serialize_messages(messages)}
 
     def _parse_content(
         self,
