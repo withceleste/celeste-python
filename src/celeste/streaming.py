@@ -18,7 +18,11 @@ from typing import Any, ClassVar, Self, Unpack
 import httpx
 from anyio.from_thread import start_blocking_portal
 
-from celeste.exceptions import StreamEventError, StreamNotExhaustedError
+from celeste.exceptions import (
+    StreamEventError,
+    StreamNotExhaustedError,
+    StreamReadPendingError,
+)
 from celeste.grounding import Grounding
 from celeste.io import Chunk as ChunkBase, FinishReason, Output, Usage
 from celeste.parameters import Parameters
@@ -372,7 +376,7 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
         if self._closed:
             raise StopAsyncIteration
         if self._pending is not None:
-            raise RuntimeError("Stream already has a pending next chunk")
+            raise StreamReadPendingError()
 
         try:
             while not self._terminated:
@@ -404,6 +408,10 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
     # Iterator protocol (sync)
     def __iter__(self) -> Iterator[Chunk]:
         """Return the sync chunk generator, weakly retained so context exit can close it."""
+        if self._sync_generator is not None:
+            active = self._sync_generator()
+            if active is not None:
+                return active
         generator = self._iter_chunks()
         self._sync_generator = weakref.ref(generator)
         return generator
