@@ -3,6 +3,7 @@
 from typing import Any
 
 from celeste.artifacts import ImageArtifact
+from celeste.mime_types import ImageMimeType
 from celeste.parameters import ParameterMapper
 from celeste.providers.openai.images import config
 from celeste.providers.openai.images.client import (
@@ -22,9 +23,24 @@ from ...io import (
 from ...streaming import ImagesStream
 from .parameters import OPENAI_PARAMETER_MAPPERS
 
+_OUTPUT_FORMAT_MIME_TYPES = {
+    "jpeg": ImageMimeType.JPEG,
+    "png": ImageMimeType.PNG,
+    "webp": ImageMimeType.WEBP,
+}
+
 
 class OpenAIImagesStream(_OpenAIImagesStream, ImagesStream):
     """OpenAI streaming for images modality."""
+
+    def _parse_chunk(self, event: dict[str, Any]) -> ImageChunk | None:
+        """Attach the declared output format to previews and final images."""
+        chunk = super()._parse_chunk(event)
+        if chunk is not None and chunk.content.has_content:
+            chunk.content.mime_type = _OUTPUT_FORMAT_MIME_TYPES.get(
+                event.get("output_format", "")
+            )
+        return chunk
 
     def _aggregate_content(self, chunks: list[ImageChunk]) -> ImageArtifact:
         """Aggregate image content from chunks."""
@@ -55,12 +71,15 @@ class OpenAIImagesClient(OpenAIImagesMixin, ImagesClient):
         """Parse content from response."""
         data = super()._parse_content(response_data)
         images: list[ImageArtifact] = []
+        mime_type = _OUTPUT_FORMAT_MIME_TYPES.get(
+            response_data.get("output_format", "")
+        )
 
         for image_data in data:
             if b64_json := image_data.get("b64_json"):
-                images.append(ImageArtifact(data=b64_json))
+                images.append(ImageArtifact(data=b64_json, mime_type=mime_type))
             elif url := image_data.get("url"):
-                images.append(ImageArtifact(url=url))
+                images.append(ImageArtifact(url=url, mime_type=mime_type))
             else:
                 msg = "No image URL or base64 data in response"
                 raise ValueError(msg)

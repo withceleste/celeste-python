@@ -132,6 +132,7 @@ class Dimensions(Constraint):
     min_aspect_ratio: float
     max_aspect_ratio: float
     presets: dict[str, str] | None = None
+    allow_auto: bool = False
     multiple_of: int | None = Field(default=None, gt=0)
     min_dimension: int | None = Field(default=None, gt=0)
     max_dimension: int | None = Field(default=None, gt=0)
@@ -147,6 +148,9 @@ class Dimensions(Constraint):
             actual_value = self.presets[value]
         else:
             actual_value = value
+
+        if self.allow_auto and actual_value == "auto":
+            return actual_value
 
         # Parse dimension format "WIDTHxHEIGHT"
         parts = actual_value.lower().split("x")
