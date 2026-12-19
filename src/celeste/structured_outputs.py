@@ -3,11 +3,11 @@
 import json
 from typing import Literal, get_origin
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import AliasChoices, BaseModel, RootModel, TypeAdapter, ValidationError
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
 from pydantic_core import CoreSchema
 
-from celeste.types import OutputSchema, TextContent
+from celeste.types import JsonValue, OutputSchema, TextContent
 
 
 class StrictJsonSchemaGenerator(GenerateJsonSchema):
@@ -49,6 +49,55 @@ def parse_json_output(content: TextContent, value: OutputSchema | None) -> TextC
     return validate_output(content, value, list_wrapper="values")
 
 
+def apply_validation_aliases(value: object, data: JsonValue) -> JsonValue:
+    """Use the validation schema's property names on normalized JSON values."""
+    if isinstance(value, RootModel):
+        return apply_validation_aliases(value.root, data)
+    if (
+        isinstance(data, list)
+        and isinstance(value, (list, tuple))
+        and len(data) == len(value)
+    ):
+        return [
+            apply_validation_aliases(item, raw)
+            for item, raw in zip(value, data, strict=True)
+        ]
+    if not isinstance(data, dict):
+        return data
+    if isinstance(value, dict):
+        return {
+            key: apply_validation_aliases(value.get(key), raw)
+            for key, raw in data.items()
+        }
+    if not isinstance(value, BaseModel):
+        return data
+
+    result: dict[str, JsonValue] = {}
+    for key, raw in data.items():
+        field = type(value).model_fields.get(key)
+        if field is None:
+            result[key] = raw
+            continue
+        alias = field.validation_alias
+        name = alias if isinstance(alias, str) else key
+        if isinstance(alias, AliasChoices):
+            # Pydantic exposes the first single-key choice in the JSON schema.
+            for path in alias.convert_to_aliases():
+                if len(path) == 1 and isinstance(path[0], str):
+                    name = path[0]
+                    break
+        result[name] = apply_validation_aliases(getattr(value, key), raw)
+    return result
+
+
+def dump_for_replay(model: BaseModel, *, exclude_unset: bool = False) -> JsonValue:
+    """Serialize an assistant response or a tool call against its validation schema."""
+    data = model.model_dump(
+        mode="json", by_alias=False, round_trip=True, exclude_unset=exclude_unset
+    )
+    return apply_validation_aliases(model, data)
+
+
 def validate_output(
     content: TextContent,
     value: OutputSchema,
@@ -87,4 +136,9 @@ def validate_output(
     return adapter.validate_python(parsed)
 
 
-__all__ = ["StrictJsonSchemaGenerator", "parse_json_output", "validate_output"]
+__all__ = [
+    "StrictJsonSchemaGenerator",
+    "dump_for_replay",
+    "parse_json_output",
+    "validate_output",
+]

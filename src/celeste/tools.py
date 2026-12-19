@@ -5,14 +5,11 @@ from abc import ABC, abstractmethod
 from enum import StrEnum
 from typing import Any, ClassVar, Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    ValidationError as PydanticValidationError,
-)
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic_core import from_json
 
 from celeste.exceptions import ValidationError
+from celeste.structured_outputs import dump_for_replay
 from celeste.types import Role, ToolCall, ToolResultContent
 
 
@@ -82,14 +79,16 @@ _TOOL_KINDS: dict[str, type[Tool]] = {
 }
 
 
+def rehydrate_tool(item: ToolDefinition) -> ToolDefinition:
+    """Rebuild a kind-tagged tool after a JSON round trip."""
+    if isinstance(item, dict) and item.get("kind") in _TOOL_KINDS:
+        return _TOOL_KINDS[item["kind"]].model_validate(item)
+    return item
+
+
 def rehydrate_tools(tools: list[ToolDefinition]) -> list[ToolDefinition]:
-    """Rebuild Tool instances from kind-tagged dicts (JSON round-trips)."""
-    return [
-        _TOOL_KINDS[item["kind"]].model_validate(item)
-        if isinstance(item, dict) and item.get("kind") in _TOOL_KINDS
-        else item
-        for item in tools
-    ]
+    """Rebuild serialized tools in a request."""
+    return [rehydrate_tool(item) for item in tools]
 
 
 def _tool_parameter_models(tools: object | None) -> dict[str, type[BaseModel]]:
@@ -115,8 +114,8 @@ def _parse_tool_arguments(arguments: object, *, name: str) -> dict[str, Any]:
     """Decode completed tool arguments without inventing empty inputs."""
     if isinstance(arguments, str):
         try:
-            arguments = json.loads(arguments)
-        except json.JSONDecodeError as exc:
+            arguments = from_json(arguments, allow_inf_nan=False)
+        except ValueError as exc:
             raise ValidationError(
                 f"Tool call '{name}' arguments are not valid JSON"
             ) from exc
@@ -142,8 +141,10 @@ def validate_tool_calls(
             continue
 
         try:
-            validated_arguments = parameters_model.model_validate(tool_call.arguments)
-        except PydanticValidationError as exc:
+            validated_arguments = parameters_model.model_validate_json(
+                json.dumps(tool_call.arguments, allow_nan=False)
+            )
+        except ValueError as exc:
             raise ValidationError(
                 f"Tool call '{tool_call.name}' arguments failed validation: {exc}"
             ) from exc
@@ -151,9 +152,8 @@ def validate_tool_calls(
         validated_calls.append(
             tool_call.model_copy(
                 update={
-                    "arguments": validated_arguments.model_dump(
-                        mode="json",
-                        exclude_unset=True,
+                    "arguments": dump_for_replay(
+                        validated_arguments, exclude_unset=True
                     )
                 }
             )
@@ -213,6 +213,7 @@ __all__ = [
     "UrlContext",
     "WebSearch",
     "XSearch",
+    "rehydrate_tool",
     "rehydrate_tools",
     "validate_tool_calls",
 ]
