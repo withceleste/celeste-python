@@ -100,7 +100,7 @@ def register_models(
                 f"'{registered.display_name}' vs '{model.display_name}'"
             )
 
-        registered.streaming |= model.streaming
+        registered.streaming = registered.streaming or model.streaming
         registered.parameter_constraints.update(model.parameter_constraints)
 
         # Merge model's pre-existing operations
