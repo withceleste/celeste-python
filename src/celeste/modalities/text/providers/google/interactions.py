@@ -18,7 +18,7 @@ from celeste.providers.google.interactions.streaming import (
     reconstruct_steps,
 )
 from celeste.providers.google.interactions.tools import (
-    replay_steps,
+    native_replay_steps,
     tool_calls_from_steps,
 )
 from celeste.providers.google.utils import build_content_part
@@ -98,7 +98,7 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Extract signature-carrying steps from reconstructed steps."""
-        return replay_steps(self._steps)
+        return native_replay_steps(self._steps)
 
 
 class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
@@ -216,7 +216,7 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
                 if part.get("type") == "text" and part.get("text"):
                     reasoning_parts.append(part["text"])
         text = "\n".join(reasoning_parts) if reasoning_parts else None
-        return text, replay_steps(steps)
+        return text, native_replay_steps(steps)
 
     def _parse_grounding(self, response_data: dict[str, Any]) -> Grounding | None:
         """Extract Google grounding from google_search steps and text annotations."""

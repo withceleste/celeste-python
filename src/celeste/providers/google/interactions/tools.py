@@ -24,7 +24,7 @@ def is_native_replay_step(step: dict[str, Any]) -> bool:
     )
 
 
-def replay_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def native_replay_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep text and native actions in their original order for stateless replay."""
     if not any(is_native_replay_step(step) for step in steps):
         return []
@@ -107,6 +107,6 @@ __all__ = [
     "UrlContextMapper",
     "WebSearchMapper",
     "is_native_replay_step",
-    "replay_steps",
+    "native_replay_steps",
     "tool_calls_from_steps",
 ]
