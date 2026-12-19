@@ -4,6 +4,7 @@ from typing import Any, Unpack
 
 from asgiref.sync import async_to_sync
 
+from celeste.artifacts import ImageArtifact
 from celeste.client import ModalityClient
 from celeste.constraints import ImagesConstraint
 from celeste.core import InputType, Modality
@@ -128,19 +129,22 @@ class TextClient(
                 raise NotImplementedError(msg)
 
         constraint = self.model.parameter_constraints.get(TextParameter.IMAGE)
-        if InputType.IMAGE in provided_media and isinstance(
+        if InputType.IMAGE not in provided_media or not isinstance(
             constraint, ImagesConstraint
         ):
-            images = [
-                part.image
-                for message in messages or []
-                if isinstance(message, Message) and isinstance(message.content, list)
-                for part in message.content
-                if isinstance(part, ImagePart)
-            ]
-            if image is not None:
-                images.extend(image if isinstance(image, list) else [image])
-            constraint(images)
+            return
+
+        images: list[ImageArtifact] = []
+        for message in messages or []:
+            if isinstance(message, Message) and isinstance(message.content, list):
+                images.extend(
+                    part.image
+                    for part in message.content
+                    if isinstance(part, ImagePart)
+                )
+        if image is not None:
+            images.extend(image if isinstance(image, list) else [image])
+        constraint(images)
 
     @property
     def stream(self) -> "TextStreamNamespace":
