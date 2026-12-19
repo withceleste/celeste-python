@@ -1,6 +1,5 @@
 """Google text client (Interactions API — default path for API-key auth)."""
 
-from functools import cached_property
 from typing import Any
 
 from celeste.grounding import Grounding
@@ -52,6 +51,7 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
     def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         super().__init__(*args, **kwargs)
         self._step_events = []
+        self._steps: list[dict[str, Any]] = []
 
     def _parse_chunk(self, event: dict[str, Any]) -> TextChunk | None:
         """Retain step lifecycle events that base chunk filtering would drop."""
@@ -79,30 +79,26 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
 
     def _aggregate_event_data(self, chunks: list[Any]) -> list[dict[str, Any]]:
         """Include every step event, even those that produced no chunk."""
+        self._steps = reconstruct_steps(self._step_events)
         return self._step_events
-
-    @cached_property
-    def steps(self) -> list[dict[str, Any]]:
-        """Reconstruct the completed interaction once for all output fields."""
-        return reconstruct_steps(self._step_events)
 
     def _aggregate_grounding(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> Grounding | None:
         """Aggregate grounding from the reconstructed steps."""
-        return map_grounding_interactions(self.steps)
+        return map_grounding_interactions(self._steps)
 
     def _aggregate_tool_calls(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> list[ToolCall]:
         """Extract tool calls from the reconstructed steps."""
-        return tool_calls_from_steps(self.steps)
+        return tool_calls_from_steps(self._steps)
 
     def _aggregate_signature(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Extract signature-carrying steps from reconstructed steps."""
-        return replay_steps(self.steps)
+        return replay_steps(self._steps)
 
 
 class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):

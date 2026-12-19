@@ -6,10 +6,11 @@ from typing import Any
 
 import pytest
 
+from celeste import Modality, create_client
+from celeste.auth import NoAuth
 from celeste.exceptions import ValidationError
 from celeste.modalities.text.io import TextInput
 from celeste.modalities.text.providers.google.interactions import (
-    GoogleInteractionsTextClient,
     GoogleInteractionsTextStream,
 )
 from celeste.providers.google.interactions.streaming import reconstruct_steps
@@ -320,7 +321,7 @@ def test_native_replay_keeps_text_around_search_and_standalone_suggestions() -> 
         },
         {"type": "model_output", "content": [{"type": "text", "text": "Done."}]},
     ]
-    client = object.__new__(GoogleInteractionsTextClient)
+    client = create_client(Modality.TEXT, model="gemini-3.5-flash-lite", auth=NoAuth())
     grounding = client._parse_grounding({"steps": steps})
     assert grounding is not None
     assert grounding.search_entry_point == "<div/>"
