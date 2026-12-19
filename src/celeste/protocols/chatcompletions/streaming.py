@@ -90,18 +90,15 @@ class ChatCompletionsStream:
     def _parse_chunk(self, event_data: dict[str, Any]) -> Any:  # noqa: ANN401
         """Capture native delta side data before delegating to base _parse_chunk."""
         choices = event_data.get("choices") or []
-        if choices and (
-            len(choices) > 1
-            or not isinstance(choices[0], dict)
-            or choices[0].get("index", 0) != 0
-        ):
+        if choices:
+            # Providers can interleave multiple completions in the same stream.
             choices = [
                 choice
-                for i, choice in enumerate(choices)
-                if isinstance(choice, dict) and choice.get("index", i) == 0
+                for index, choice in enumerate(choices)
+                if isinstance(choice, dict) and choice.get("index", index) == 0
             ]
             event_data = {**event_data, "choices": choices}
-        delta = choices[0].get("delta") if choices else None
+        delta = self._get_chunk_delta(event_data)
         if isinstance(delta, dict):
             if refusal := delta.get("refusal"):
                 self._refusals.append(refusal)
