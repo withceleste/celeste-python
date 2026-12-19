@@ -42,52 +42,38 @@ class CohereChatStream:
 
         return None
 
+    @staticmethod
+    def _terminal_response(event: dict[str, Any]) -> dict[str, Any] | None:
+        """Unwrap the final delta in a v2 Chat stream."""
+        if event.get("type") == "message-end":
+            return event.get("delta")
+        return event if event.get("type") == "stream-end" else None
+
     def _parse_chunk_usage(
         self, event_data: dict[str, Any]
     ) -> dict[str, int | float | None] | None:
-        """Extract and normalize usage from SSE event."""
-        event_type = event_data.get("type")
-
-        if event_type == "message-end":
-            delta = event_data.get("delta", {})
-            usage_dict = delta.get("usage", {})
-            if isinstance(usage_dict, dict):
-                mapped = CohereChatClient.map_usage_fields(usage_dict)
-                if (
-                    mapped.get("input_tokens") is not None
-                    or mapped.get("output_tokens") is not None
-                ):
-                    return mapped
-
-        if event_type == "stream-end":
-            usage_data = event_data.get("usage", {})
-            if isinstance(usage_data, dict):
-                mapped = CohereChatClient.map_usage_fields(usage_data)
-                if (
-                    mapped.get("input_tokens") is not None
-                    or mapped.get("output_tokens") is not None
-                ):
-                    return mapped
-
+        """Map the terminal usage object."""
+        response = self._terminal_response(event_data)
+        if response and response.get("usage"):
+            return CohereChatClient.map_usage_fields(response["usage"])
         return None
 
     def _parse_chunk_finish_reason(
         self, event_data: dict[str, Any]
     ) -> FinishReason | None:
-        """Extract finish reason from SSE event."""
-        event_type = event_data.get("type")
+        """Read the terminal finish reason."""
+        response = self._terminal_response(event_data)
+        if response and response.get("finish_reason"):
+            return FinishReason(reason=response["finish_reason"])
+        return None
 
-        if event_type == "message-end":
-            delta = event_data.get("delta", {})
-            finish_reason = delta.get("finish_reason")
-            if finish_reason:
-                return FinishReason(reason=finish_reason)
-
-        if event_type == "stream-end":
-            finish_reason = event_data.get("finish_reason")
-            if finish_reason:
-                return FinishReason(reason=finish_reason)
-
+    def _aggregate_raw_response(
+        self, chunks: list[Any], raw_events: list[dict[str, Any]]
+    ) -> dict[str, Any] | None:
+        """Retain both billed units and token counts for streamed responses."""
+        for event in reversed(raw_events):
+            if response := self._terminal_response(event):
+                return response
         return None
 
     def _build_stream_metadata(
