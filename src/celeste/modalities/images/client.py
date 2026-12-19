@@ -32,7 +32,7 @@ class ImagesClient(
         """Return the Output class for images modality."""
         return ImageOutput
 
-    def _require_generation(self) -> None:
+    def _check_generation_support(self) -> None:
         """Reject generation on models that only edit or upscale."""
         if not self.model.supports(self.modality, Operation.GENERATE):
             msg = f"Model {self.model.id} does not support image generation"
@@ -47,7 +47,7 @@ class ImagesClient(
         **parameters: Unpack[ImageParameters],
     ) -> ImageOutput:
         """Generate images from prompt."""
-        self._require_generation()
+        self._check_generation_support()
         inputs = ImageInput(prompt=prompt)
         return await self._predict(
             inputs,
@@ -57,7 +57,7 @@ class ImagesClient(
             **parameters,
         )
 
-    def _require_editing(self) -> None:
+    def _check_editing_support(self) -> None:
         """Check both the adapter and the selected model."""
         if self._edit_endpoint is None or not self.model.supports(
             self.modality, Operation.EDIT
@@ -75,7 +75,7 @@ class ImagesClient(
         **parameters: Unpack[ImageParameters],
     ) -> ImageOutput:
         """Edit an image with text instructions."""
-        self._require_editing()
+        self._check_editing_support()
         inputs = ImageInput(prompt=prompt, image=image)
         return await self._predict(
             inputs,
@@ -135,7 +135,7 @@ class ImagesStreamNamespace:
         **parameters: Unpack[ImageParameters],
     ) -> ImagesStream:
         """Stream image generation."""
-        self._client._require_generation()
+        self._client._check_generation_support()
         inputs = ImageInput(prompt=prompt)
         return self._client._stream(
             inputs,
@@ -155,7 +155,7 @@ class ImagesStreamNamespace:
         **parameters: Unpack[ImageParameters],
     ) -> ImagesStream:
         """Stream image editing."""
-        self._client._require_editing()
+        self._client._check_editing_support()
         inputs = ImageInput(prompt=prompt, image=image)
         return self._client._stream(
             inputs,
