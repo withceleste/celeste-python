@@ -1,8 +1,10 @@
 """Google live client."""
 
+import base64
 from typing import Any
 
 from celeste.artifacts import AudioArtifact, ImageArtifact
+from celeste.exceptions import ConstraintViolationError
 from celeste.messages import message_parts, require_part, tool_result_object
 from celeste.mime_types import AudioMimeType, ImageMimeType
 from celeste.parameters import ParameterMapper
@@ -16,8 +18,8 @@ from celeste.providers.google.live.streaming import (
 )
 from celeste.providers.google.utils import build_media_part
 from celeste.tools import ToolCall, ToolResult
-from celeste.types import AudioPart, ImagePart, Message, Role, TextPart, VideoPart
-from celeste.utils.mime import split_sample_rate
+from celeste.types import AudioPart, ImagePart, Message, Role, TextPart
+from celeste.utils.mime import detect_mime_type, split_sample_rate
 
 from ...client import LiveClient
 from ...io import LiveChunk, LiveInput, LiveUsage
@@ -44,15 +46,13 @@ def build_content(message: Message | ToolResult) -> dict[str, Any]:
         return {"role": "model", "parts": message.signature}
     parts = list(message.signature or [])
     for part in message_parts(message.content):
-        require_part("Google Live", part, (TextPart, ImagePart, AudioPart, VideoPart))
+        require_part("Google Live", part, (TextPart, ImagePart, AudioPart))
         if isinstance(part, TextPart):
             parts.append({"text": part.text})
         elif isinstance(part, ImagePart):
             parts.append(build_media_part(part.image))
         elif isinstance(part, AudioPart):
             parts.append(build_media_part(part.audio))
-        elif isinstance(part, VideoPart):
-            parts.append(build_media_part(part.video))
     for call in message.tool_calls or []:
         parts.append(
             {"functionCall": {"id": call.id, "name": call.name, "args": call.arguments}}
@@ -119,23 +119,24 @@ class GoogleLiveStream(_GoogleLiveStream, LiveStream):
 
     def _serialize_audio(self, audio: AudioArtifact) -> list[dict[str, Any]]:
         """Send the declared raw audio format without transcoding."""
-        mime = audio.mime_type or AudioMimeType.PCM
-        if mime == AudioMimeType.PCM:
-            mime = (
-                f"{AudioMimeType.PCM};rate={audio.metadata.get('sample_rate', 16000)}"
-            )
+        if audio.mime_type not in (None, AudioMimeType.PCM):
+            msg = f"Google Live requires PCM input, got {audio.mime_type}"
+            raise ConstraintViolationError(msg)
+        mime = f"{AudioMimeType.PCM};rate={audio.metadata.get('sample_rate', 16000)}"
         return [
             {"realtimeInput": {"audio": {"data": audio.get_base64(), "mimeType": mime}}}
         ]
 
     def _serialize_image(self, image: ImageArtifact) -> list[dict[str, Any]]:
-        """Send one frame; capture rate belongs to the application."""
+        """Send one image frame with its declared or detected MIME type."""
+        data = image.get_bytes()
+        mime = image.mime_type or detect_mime_type(data)
         return [
             {
                 "realtimeInput": {
                     "video": {
-                        "data": image.get_base64(),
-                        "mimeType": image.mime_type or ImageMimeType.JPEG,
+                        "data": base64.b64encode(data).decode(),
+                        "mimeType": mime or ImageMimeType.JPEG,
                     }
                 }
             }
@@ -147,11 +148,7 @@ class GoogleLiveStream(_GoogleLiveStream, LiveStream):
         current: LiveUsage | None = None
         for chunk in chunks:
             current = chunk.usage or current
-            turn_complete = (
-                chunk.metadata["event_data"]
-                .get("serverContent", {})
-                .get("turnComplete")
-            )
+            turn_complete = self._turn_complete(chunk.metadata["event_data"])
             if current is not None and (turn_complete or chunk is chunks[-1]):
                 for key, value in current.model_dump(exclude_none=True).items():
                     total[key] = total.get(key, 0) + value

@@ -75,6 +75,13 @@ class GoogleLiveStream:
             return None
         return GoogleLiveClient.map_usage_fields(usage_data)
 
+    @staticmethod
+    def _turn_complete(event: dict[str, Any]) -> bool:
+        """A turn stays open while background thinking continues."""
+        content = event.get("serverContent", {})
+        status = content.get("interactionStatus", event.get("interactionStatus"))
+        return bool(content.get("turnComplete")) and status != "IN_PROGRESS"
+
     def _parse_chunk_finish_reason(
         self, event_data: dict[str, Any]
     ) -> FinishReason | None:
@@ -82,10 +89,7 @@ class GoogleLiveStream:
         content = event_data.get("serverContent", {})
         if content.get("interrupted"):
             self._interrupted = True
-        if not content.get("turnComplete"):
-            return None
-        status = content.get("interactionStatus", event_data.get("interactionStatus"))
-        if status == "IN_PROGRESS":
+        if not self._turn_complete(event_data):
             return None
         reason = "interrupted" if self._interrupted else "turnComplete"
         self._interrupted = False
