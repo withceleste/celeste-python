@@ -2,14 +2,17 @@
 
 from celeste.mime_types import AudioMimeType
 from celeste.modalities.audio.providers.elevenlabs.text_to_speech import (
+    ElevenLabsTextToSpeechAudioClient,
     ElevenLabsTextToSpeechAudioStream,
-    speech_artifact,
 )
 from tests.unit_tests.conftest import async_iter
 
 
 def test_pcm_rate_is_available_without_a_container_header() -> None:
-    audio = speech_artifact(b"audio", "pcm_24000")
+    client = object.__new__(ElevenLabsTextToSpeechAudioClient)
+    audio = client._parse_content(
+        {"audio_bytes": b"audio", "output_format": "pcm_24000"}
+    )
     assert audio.mime_type == AudioMimeType.PCM
     assert audio.metadata["sample_rate"] == 24000
 
@@ -21,4 +24,7 @@ async def test_stream_uses_the_format_sent_to_elevenlabs() -> None:
     )
     async for _ in stream:
         pass
-    assert stream.output.content == speech_artifact(b"audio", "pcm_24000")
+    audio = stream.output.content
+    assert audio.data == b"audio"
+    assert audio.mime_type == AudioMimeType.PCM
+    assert audio.metadata["sample_rate"] == 24000
