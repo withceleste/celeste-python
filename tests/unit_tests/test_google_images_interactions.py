@@ -73,7 +73,9 @@ def test_create_client_rejects_unknown_google_images_model(use_adc: bool) -> Non
         )
 
 
-def test_registered_google_image_model(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_registered_google_image_model_selects_interactions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(models, "_models", models._models.copy())
     custom = _model().model_copy(update={"id": "my-gemini-image"})
     register_models(custom)
