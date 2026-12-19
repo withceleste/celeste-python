@@ -24,7 +24,11 @@ _NATIVE_REPLAY_PART_KEYS = {
 
 def needs_native_replay(parts: list[dict[str, Any]]) -> bool:
     """Return whether Google requires the complete Parts on the next turn."""
-    return any(not _NATIVE_REPLAY_PART_KEYS.isdisjoint(part) for part in parts)
+    return any(
+        not _NATIVE_REPLAY_PART_KEYS.isdisjoint(part)
+        or ("thoughtSignature" in part and not part.get("thought"))
+        for part in parts
+    )
 
 
 def tool_calls_from_parts(parts: list[dict[str, Any]]) -> list[ToolCall]:
