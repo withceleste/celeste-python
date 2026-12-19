@@ -274,8 +274,10 @@ def _event_source(data: list[str], response: httpx.Response | None = None) -> Ma
     return source
 
 
+@pytest.mark.parametrize("done_marker", [None, "[DONE]"])
 async def test_sse_stream_forwards_arguments_and_skips_control_messages(
     transport: AsyncMock,
+    done_marker: str | None,
 ) -> None:
     source = _event_source(['{"delta": "hello"}', "[DONE]", '{"delta": "!"}'])
     with (
@@ -289,10 +291,13 @@ async def test_sse_stream_forwards_arguments_and_skips_control_messages(
                 {"Authorization": "key"},
                 {"stream": True},
                 timeout=10,
+                done_marker=done_marker,
             )
         ]
 
-    assert events == [{"delta": "hello"}, {"delta": "!"}]
+    assert events == (
+        [{"delta": "hello"}] if done_marker else [{"delta": "hello"}, {"delta": "!"}]
+    )
     connect.assert_called_once_with(
         transport,
         "POST",

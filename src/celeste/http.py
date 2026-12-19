@@ -205,6 +205,8 @@ class HTTPClient:
         headers: dict[str, str],
         json_body: dict[str, Any],
         timeout: float = DEFAULT_TIMEOUT,
+        *,
+        done_marker: str | None = None,
     ) -> AsyncGenerator[dict[str, Any], None]:
         """Stream POST request using Server-Sent Events.
 
@@ -213,6 +215,7 @@ class HTTPClient:
             headers: HTTP headers (including authentication).
             json_body: JSON request body.
             timeout: Timeout in seconds (default: DEFAULT_TIMEOUT).
+            done_marker: Protocol-specific end of stream event.
 
         Yields:
             Parsed JSON events from SSE stream.
@@ -237,6 +240,8 @@ class HTTPClient:
             )
             async with aclosing(event_source.aiter_sse()) as events:
                 async for sse in events:
+                    if sse.data == done_marker:
+                        return
                     try:
                         yield json.loads(sse.data)
                     except json.JSONDecodeError:

@@ -28,6 +28,7 @@ class ChatCompletionsStream:
     def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         super().__init__(*args, **kwargs)
         self._tool_call_deltas: dict[int, dict[str, Any]] = {}
+        self._refusals: list[str] = []
         self._annotations: list[dict[str, Any]] = []
 
     def _get_chunk_delta(self, event_data: dict[str, Any]) -> dict[str, Any] | None:
@@ -88,34 +89,34 @@ class ChatCompletionsStream:
 
     def _parse_chunk(self, event_data: dict[str, Any]) -> Any:  # noqa: ANN401
         """Capture native delta side data before delegating to base _parse_chunk."""
-        choices = event_data.get("choices", [])
-        if choices and isinstance(choices[0], dict):
-            delta = choices[0].get("delta", {})
-            if isinstance(delta, dict):
-                annotations = delta.get("annotations")
-                if isinstance(annotations, list):
-                    self._annotations.extend(
-                        annotation
-                        for annotation in annotations
-                        if isinstance(annotation, dict)
-                    )
-                for tc_delta in delta.get("tool_calls") or []:
-                    idx = tc_delta.get("index", 0)
-                    if idx not in self._tool_call_deltas:
-                        self._tool_call_deltas[idx] = {
-                            "id": tc_delta.get("id", ""),
-                            "name": tc_delta.get("function", {}).get("name", ""),
-                            "arguments": "",
-                        }
-                    else:
-                        if tc_delta.get("id"):
-                            self._tool_call_deltas[idx]["id"] = tc_delta["id"]
-                        fn = tc_delta.get("function", {})
-                        if fn.get("name"):
-                            self._tool_call_deltas[idx]["name"] = fn["name"]
-                    # Accumulate argument fragments
-                    fn = tc_delta.get("function", {})
-                    self._tool_call_deltas[idx]["arguments"] += fn.get("arguments", "")
+        choices = event_data.get("choices") or []
+        if choices:
+            # Providers can interleave multiple completions in the same stream.
+            choices = [
+                choice
+                for index, choice in enumerate(choices)
+                if isinstance(choice, dict) and choice.get("index", index) == 0
+            ]
+            event_data = {**event_data, "choices": choices}
+        delta = self._get_chunk_delta(event_data)
+        if isinstance(delta, dict):
+            if refusal := delta.get("refusal"):
+                self._refusals.append(refusal)
+            self._annotations.extend(
+                item
+                for item in delta.get("annotations") or []
+                if isinstance(item, dict)
+            )
+            for fragment in delta.get("tool_calls") or []:
+                index = fragment.get("index", 0)
+                call = self._tool_call_deltas.setdefault(
+                    index, {"id": "", "name": "", "arguments": ""}
+                )
+                if fragment.get("id"):
+                    call["id"] = fragment["id"]
+                function = fragment.get("function") or {}
+                call["name"] += function.get("name") or ""
+                call["arguments"] += function.get("arguments") or ""
         return super()._parse_chunk(event_data)  # type: ignore[misc]
 
     def _aggregate_tool_calls(
@@ -123,7 +124,8 @@ class ChatCompletionsStream:
     ) -> list[ToolCall]:
         """Reconstruct tool calls from accumulated Chat Completions deltas."""
         result: list[ToolCall] = []
-        for tc in self._tool_call_deltas.values():
+        for index in sorted(self._tool_call_deltas):
+            tc = self._tool_call_deltas[index]
             arguments = _parse_tool_arguments(tc["arguments"], name=tc["name"])
             result.append(ToolCall(id=tc["id"], name=tc["name"], arguments=arguments))
         return result
@@ -133,7 +135,15 @@ class ChatCompletionsStream:
     ) -> dict[str, Any]:
         """Filter content-only events for size efficiency."""
         filtered = [event for event in raw_events if event.get("usage")]
-        return super()._build_stream_metadata(filtered)  # type: ignore[misc, no-any-return]
+        metadata: dict[str, Any] = super()._build_stream_metadata(filtered)  # type: ignore[misc]
+        if self._refusals:
+            metadata["refusal"] = "".join(self._refusals)
+        for event in reversed(raw_events):
+            model = event.get("model")
+            if isinstance(model, str) and model.strip():
+                metadata["response_model"] = model
+                break
+        return metadata
 
 
 __all__ = ["ChatCompletionsStream"]
