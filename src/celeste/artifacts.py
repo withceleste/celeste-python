@@ -21,7 +21,7 @@ from pydantic import (
 from celeste.auth import Authentication
 from celeste.http import download_bytes
 from celeste.mime_types import (
-    ApplicationMimeType,
+    ArtifactMimeType,
     AudioMimeType,
     DocumentMimeType,
     ImageMimeType,
@@ -61,14 +61,7 @@ class Artifact(BaseModel):
     url: str | None = None
     data: bytes | None = None
     path: str | None = None
-    mime_type: (
-        ApplicationMimeType
-        | ImageMimeType
-        | VideoMimeType
-        | AudioMimeType
-        | DocumentMimeType
-        | None
-    ) = None
+    mime_type: ArtifactMimeType | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     _download: _Download = PrivateAttr(default_factory=_Download)
 
@@ -93,11 +86,14 @@ class Artifact(BaseModel):
     @property
     def has_content(self) -> bool:
         """Check if artifact has any content."""
-        return bool(
-            (self.url and self.url.strip())
-            or self.data
-            or (self.path and self.path.strip())
-        )
+        return bool(self.data or (self.path and self.path.strip()) or self.remote_url)
+
+    @property
+    def remote_url(self) -> str | None:
+        """Use the URL only when no local content is available."""
+        if self.data or (self.path and self.path.strip()):
+            return None
+        return self.url if self.url and self.url.strip() else None
 
     def get_bytes(self) -> bytes:
         """Get raw bytes, reading from path if needed.

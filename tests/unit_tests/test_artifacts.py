@@ -22,6 +22,7 @@ from celeste.mime_types import (
     ImageMimeType,
     VideoMimeType,
 )
+from celeste.providers.google.utils import build_content_part, build_media_part
 from celeste.utils import build_data_url
 
 from ._http_helpers import _mock_http
@@ -201,3 +202,12 @@ def test_artifact_rejects_corrupt_base64() -> None:
 def test_blank_path_leaves_remote_url_usable() -> None:
     image = ImageArtifact(url="https://example.com/image.png", path="  ")
     assert build_data_url(image) == image.url
+
+
+def test_local_image_takes_precedence_over_remote_url() -> None:
+    image = ImageArtifact(
+        data=b"abc", mime_type=ImageMimeType.PNG, url="https://example.org/stale.png"
+    )
+    assert build_data_url(image) == "data:image/png;base64,YWJj"
+    assert build_media_part(image)["inline_data"]["data"] == "YWJj"
+    assert build_content_part(image, "image")["data"] == "YWJj"
