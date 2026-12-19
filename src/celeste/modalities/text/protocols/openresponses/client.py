@@ -74,6 +74,19 @@ def _serialize_content(content: Any, role: Role) -> Any:
     return items
 
 
+def parse_grounding(output: list[dict[str, Any]]) -> Grounding | None:
+    """Collect search actions alongside citations in the joined text."""
+    grounding = map_url_citation_annotations(parse_annotations(output)) or Grounding()
+    for item in output:
+        if item.get("type") == "web_search_call":
+            action = item.get("action") or {}
+            queries = action.get("queries") or [action.get("query")]
+            grounding.queries.extend(
+                query for query in queries if isinstance(query, str)
+            )
+    return grounding if grounding.queries or grounding.citations else None
+
+
 def _serialize_messages(
     messages: list[Message | ToolResult],
 ) -> list[dict[str, Any]]:
@@ -140,6 +153,22 @@ class OpenResponsesTextStream(_OpenResponsesStream, TextStream):
                 self._response_data = response
         return super()._parse_chunk(event_data)
 
+    def _aggregate_content(self, chunks: list[TextChunk]) -> str:
+        """Prefer completed message items when deltas are absent or partial."""
+        if self._response_data:
+            content = parse_content(self._response_data.get("output", []))
+            if content:
+                return content
+        return super()._aggregate_content(chunks)
+
+    def _aggregate_reasoning(self, chunks: list[TextChunk]) -> str | None:
+        """Preserve boundaries between reasoning parts in the final response."""
+        if self._response_data:
+            reasoning, _ = parse_reasoning(self._response_data.get("output", []))
+            if reasoning:
+                return reasoning
+        return super()._aggregate_reasoning(chunks)
+
     def _aggregate_event_data(self, chunks: list[TextChunk]) -> list[dict[str, Any]]:
         """Prepend response_data, then delegate to base."""
         events: list[dict[str, Any]] = []
@@ -171,9 +200,7 @@ class OpenResponsesTextStream(_OpenResponsesStream, TextStream):
         """Extract URL citations from response.completed data."""
         if self._response_data is None:
             return None
-        return map_url_citation_annotations(
-            parse_annotations(self._response_data.get("output", []))
-        )
+        return parse_grounding(self._response_data.get("output", []))
 
 
 class OpenResponsesTextClient(OpenResponsesMixin, TextClient):
@@ -216,9 +243,7 @@ class OpenResponsesTextClient(OpenResponsesMixin, TextClient):
 
     def _parse_grounding(self, response_data: dict[str, Any]) -> Grounding | None:
         """Parse URL citations from OpenResponses response."""
-        return map_url_citation_annotations(
-            parse_annotations(response_data.get("output", []))
-        )
+        return parse_grounding(response_data.get("output", []))
 
     def _stream_class(self) -> type[TextStream]:
         """Return the Stream class for this provider."""

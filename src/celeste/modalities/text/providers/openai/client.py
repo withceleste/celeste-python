@@ -36,7 +36,7 @@ class OpenAITextStream(_OpenAIResponsesStream, _OpenResponsesTextStream):
         """Return every output item when stateless replay must resend them in order."""
         if self._response_data is None:
             return []
-        return native_replay_output(self._response_data.get("output", []))
+        return native_replay_output(self._response_data)
 
 
 class OpenAITextClient(OpenAIResponsesMixin, OpenResponsesTextClient):
@@ -109,7 +109,7 @@ class OpenAITextClient(OpenAIResponsesMixin, OpenResponsesTextClient):
     ) -> tuple[str | None, list[dict[str, Any]]]:
         """Parse reasoning; keep every output item when replay must resend them in order."""
         text, _ = super()._parse_reasoning(response_data)
-        return text, native_replay_output(response_data.get("output", []))
+        return text, native_replay_output(response_data)
 
     def _stream_class(self) -> type[TextStream]:
         """Return the Stream class for this provider."""
