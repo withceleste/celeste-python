@@ -43,6 +43,7 @@ class ResponseFormatMapper(_ResponseFormatMapper):
                 "type": "object",
                 "properties": {"items": {"type": "array", "items": inner_schema}},
                 "required": ["items"],
+                "additionalProperties": False,
             }
             if defs:
                 schema["$defs"] = defs

@@ -41,9 +41,6 @@ class TextInput(Input):
 class TextFinishReason(FinishReason):
     """Text finish reason."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class TextUsage(Usage):
     """Text usage metrics."""

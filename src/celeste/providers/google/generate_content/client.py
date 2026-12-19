@@ -136,11 +136,10 @@ class GoogleGenerateContentClient(APIMixin):
         Returns FinishReason that modality clients wrap in their specific type.
         """
         candidates = response_data.get("candidates", [])
-        if not candidates:
-            reason = None
-        else:
-            reason = candidates[0].get("finishReason")
-        return FinishReason(reason=reason)
+        candidate = candidates[0] if candidates else {}
+        return FinishReason(
+            reason=candidate.get("finishReason"), message=candidate.get("finishMessage")
+        )
 
 
 __all__ = ["GoogleGenerateContentClient"]

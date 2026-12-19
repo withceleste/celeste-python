@@ -116,7 +116,9 @@ class GoogleGenerateContentStream:
         candidate = candidates[0]
         finish_reason = candidate.get("finishReason")
         if finish_reason:
-            return FinishReason(reason=finish_reason)
+            return FinishReason(
+                reason=finish_reason, message=candidate.get("finishMessage")
+            )
 
         return None
 

@@ -5,9 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from celeste.core import Provider
 from celeste.modalities.text.parameters import TextParameter
+from celeste.modalities.text.providers.google.parameters import (
+    InteractionsOutputSchemaMapper,
+    VertexOutputSchemaMapper,
+)
 from celeste.models import Model
 from celeste.providers.google.generate_content.parameters import ToolsMapper
 from celeste.providers.google.interactions.parameters import (
@@ -123,3 +128,17 @@ def test_include_server_side_tool_invocations(
         assert any("functionDeclarations" in tool for tool in result["tools"])
     else:
         assert flag is None
+
+
+def test_google_schema_preserves_required_title_property() -> None:
+    class Book(BaseModel):
+        title: str
+
+    interactions = InteractionsOutputSchemaMapper().map({}, Book, _MODEL)
+    vertex = VertexOutputSchemaMapper().map({}, Book, _MODEL)
+    for schema in [
+        interactions["response_format"]["schema"],
+        vertex["generationConfig"]["responseJsonSchema"],
+    ]:
+        assert schema["properties"]["title"]["type"] == "string"
+        assert schema["required"] == ["title"]

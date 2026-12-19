@@ -17,9 +17,6 @@ class SegmentationInput(Input):
 class SegmentationFinishReason(FinishReason):
     """Segmentation finish reason."""
 
-    reason: str | None = None
-    message: str | None = None
-
 
 class SegmentationUsage(Usage):
     """Segmentation usage metrics."""

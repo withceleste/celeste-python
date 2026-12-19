@@ -96,12 +96,16 @@ class CohereChatClient(APIMixin):
 
         Shared by client and streaming across all capabilities.
         """
-        billed_units = usage_data.get("billed_units") or {}
-        tokens = usage_data.get("tokens", {})
+        tokens = usage_data.get("tokens") or usage_data.get("billed_units") or {}
+        inputs = tokens.get("input_tokens")
+        outputs = tokens.get("output_tokens")
+        total = tokens.get("total_tokens")
+        if total is None and inputs is not None and outputs is not None:
+            total = inputs + outputs
         return {
-            UsageField.INPUT_TOKENS: billed_units.get("input_tokens"),
-            UsageField.OUTPUT_TOKENS: billed_units.get("output_tokens"),
-            UsageField.TOTAL_TOKENS: tokens.get("total_tokens") if tokens else None,
+            UsageField.INPUT_TOKENS: inputs,
+            UsageField.OUTPUT_TOKENS: outputs,
+            UsageField.TOTAL_TOKENS: total,
             UsageField.CACHED_TOKENS: usage_data.get("cached_tokens"),
         }
 

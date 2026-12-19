@@ -23,18 +23,23 @@ class StrictJsonSchemaGenerator(GenerateJsonSchema):
     def _add_strict_props(self, schema: dict) -> None:
         if not isinstance(schema, dict):
             return
-        if schema.get("type") == "object" and "additionalProperties" not in schema:
+        # A model may accept extras on input. Strict output still has a fixed set
+        # of fields, unlike a free-form mapping with an explicit value schema.
+        if schema.get("type") == "object" and (
+            "additionalProperties" not in schema
+            or (schema.get("properties") and schema["additionalProperties"] is True)
+        ):
             schema["additionalProperties"] = False
         if "properties" in schema:
             schema["required"] = list(schema["properties"])
-        for key in ("properties", "$defs", "items", "allOf", "anyOf", "oneOf"):
-            if key in schema:
-                if isinstance(schema[key], dict):
-                    for v in schema[key].values():
-                        self._add_strict_props(v)
-                elif isinstance(schema[key], list):
-                    for item in schema[key]:
-                        self._add_strict_props(item)
+        for key in ("properties", "$defs"):
+            for child in schema.get(key, {}).values():
+                self._add_strict_props(child)
+        if "items" in schema:
+            self._add_strict_props(schema["items"])
+        for key in ("allOf", "anyOf", "oneOf", "prefixItems"):
+            for child in schema.get(key, []):
+                self._add_strict_props(child)
 
 
 def parse_json_output(content: TextContent, value: OutputSchema | None) -> TextContent:

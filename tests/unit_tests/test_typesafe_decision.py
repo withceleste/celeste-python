@@ -2,6 +2,7 @@
 
 from pydantic import SecretStr
 
+from celeste.artifacts import ImageArtifact
 from celeste.auth import AuthHeader
 from celeste.core import Modality, Operation, Provider
 from celeste.modalities.decision.io import (
@@ -110,3 +111,22 @@ def test_parse_content_maps_wire_answers() -> None:
             score=1.7, probabilities={0: 0.05, 1: 0.2, 2: 0.75}, confidence=0.6
         ),
     }
+
+
+def test_decision_json_preserves_objects_and_nested_images() -> None:
+    inputs = DecisionInput(
+        state={
+            "quantity": 4,
+            "item": {"url": "tea"},
+            "document": {
+                "url": None,
+                "data": "abc",
+                "path": None,
+                "mime_type": "text/plain",
+                "metadata": {},
+            },
+            "photos": [ImageArtifact(data=b"abc")],
+        },
+        questions={"in_stock": BooleanQuestion(instructions={"threshold": 3})},
+    )
+    assert DecisionInput.model_validate_json(inputs.model_dump_json()) == inputs

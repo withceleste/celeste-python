@@ -21,16 +21,20 @@ from celeste import (
     ToolResult,
     create_client,
 )
-from celeste.artifacts import AudioArtifact, ImageArtifact
+from celeste.artifacts import AudioArtifact, ImageArtifact, VideoArtifact
 from celeste.auth import NoAuth
-from celeste.exceptions import StreamNotExhaustedError, UnsupportedParameterWarning
+from celeste.exceptions import (
+    ConstraintViolationError,
+    StreamNotExhaustedError,
+    UnsupportedParameterWarning,
+)
 from celeste.mime_types import AudioMimeType, ImageMimeType
 from celeste.modalities.live.client import LiveClient
 from celeste.modalities.live.io import LiveChunk, LiveInput, LiveUsage
 from celeste.modalities.live.providers.google.client import GoogleLiveStream
 from celeste.providers.google.auth import GoogleADC
 from celeste.tools import ToolCall, WebSearch
-from celeste.types import ImagePart, TextPart
+from celeste.types import ImagePart, TextPart, VideoPart
 
 
 def client(model: str = "gemini-3.8-live") -> LiveClient:
@@ -242,13 +246,32 @@ def test_one_finish_reason_per_model_turn(
         ),
         (
             [
+                {
+                    "serverContent": {
+                        "turnComplete": True,
+                        "interactionStatus": "IN_PROGRESS",
+                    },
+                    "usage": 10,
+                },
+                {
+                    "serverContent": {
+                        "turnComplete": True,
+                        "interactionStatus": "IDLE",
+                    },
+                    "usage": 14,
+                },
+            ],
+            14,
+        ),
+        (
+            [
                 {"serverContent": {"turnComplete": True}, "usage": 4},
                 {"serverContent": {}, "usage": 7},
             ],
             11,
         ),
     ],
-    ids=["turns-summed", "interim-replaced", "trailing-turn"],
+    ids=["turns-summed", "interim-replaced", "background-thinking", "trailing-turn"],
 )
 def test_usage_sums_the_last_snapshot_of_each_turn(
     events: list[dict[str, Any]], input_tokens: int
@@ -301,6 +324,16 @@ def test_serialization_uses_typed_parts_and_wire_escape_hatches() -> None:
         stream._serialize_image(image)[0]["realtimeInput"]["video"]["mimeType"]
         == "image/png"
     )
+    frame = ImageArtifact(data=bytes.fromhex("89504e470d0a1a0a0000000d49484452"))
+    assert (
+        stream._serialize_image(frame)[0]["realtimeInput"]["video"]["mimeType"]
+        == "image/png"
+    )
+    with pytest.raises(ConstraintViolationError, match="PCM"):
+        stream._serialize_audio(AudioArtifact(data=b"ID3", mime_type=AudioMimeType.MP3))
+    video = VideoPart(video=VideoArtifact(data=b"video"))
+    with pytest.raises(ValueError, match="video"):
+        stream._serialize_message(Message(role=Role.USER, content=[video]))
     with pytest.raises(ValueError, match="setup"):
         stream._serialize_message(Message(role=Role.SYSTEM, content="no"))
 

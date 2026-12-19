@@ -3,9 +3,14 @@ import pytest
 from celeste import Modality, create_client
 from celeste.artifacts import ImageArtifact
 from celeste.auth import NoAuth
-from celeste.exceptions import ConstraintViolationError
+from celeste.exceptions import ConstraintViolationError, StreamEventError
 from celeste.mime_types import ImageMimeType
 from celeste.modalities.images.io import ImageInput
+from celeste.modalities.images.providers.byteplus.client import (
+    BytePlusImagesClient,
+    BytePlusImagesStream,
+)
+from tests.unit_tests.conftest import async_iter
 
 
 def test_edit_image_precedes_reference_images() -> None:
@@ -45,3 +50,42 @@ def test_pro_exact_dimensions_need_no_sixteen_pixel_alignment() -> None:
     for size in ("512x512", "4096x4096", "4096x240"):
         with pytest.raises(ConstraintViolationError):
             client._build_request(inputs, aspect_ratio=size)
+
+
+async def test_seedream_series_keeps_successful_images_in_order() -> None:
+    items: list[dict[str, object]] = [
+        {"url": "https://example.org/first.png"},
+        {"error": {"message": "unavailable"}},
+        {"b64_json": "YQ==", "output_format": "png"},
+    ]
+    client = object.__new__(BytePlusImagesClient)
+    images = client._parse_content({"data": items})
+    assert isinstance(images, list)
+    assert images[0].url == items[0]["url"]
+    assert images[1].data == b"a"
+    events = [
+        {"type": "image_generation.partial_succeeded", **items[0]},
+        {"type": "image_generation.partial_failed", **items[1]},
+        {"type": "image_generation.partial_succeeded", **items[2]},
+        {"type": "image_generation.completed"},
+    ]
+    stream = BytePlusImagesStream(async_iter(events))
+    async for _ in stream:
+        pass
+    assert stream.output.content == images
+    assert stream.output.finish_reason is not None
+    assert stream.output.finish_reason.reason == "completed"
+
+
+async def test_seedream_fatal_error_after_a_success() -> None:
+    stream = BytePlusImagesStream(
+        async_iter(
+            [
+                {"type": "image_generation.partial_succeeded", "b64_json": "YQ=="},
+                {"type": "error", "error": {"message": "generation failed"}},
+            ]
+        )
+    )
+    with pytest.raises(StreamEventError, match="generation failed"):
+        async for _ in stream:
+            pass

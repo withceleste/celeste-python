@@ -12,6 +12,25 @@ from celeste.models import Model
 
 from ...parameters import ImageParameter
 
+_IMAGE_SIZE = Dimensions(
+    allow_auto=True,
+    min_pixels=655_360,
+    max_pixels=3840 * 2160,  # 8,294,400
+    min_aspect_ratio=1 / 3,
+    max_aspect_ratio=3,
+    multiple_of=16,
+    max_dimension=3840,
+    presets={
+        "Square": "1024x1024",
+        "Landscape": "1536x1024",
+        "Portrait": "1024x1536",
+        "Square 2K": "2048x2048",
+        "Landscape 2K": "2048x1152",
+        "Landscape 4K": "3840x2160",
+        "Portrait 4K": "2160x3840",
+    },
+)
+
 MODELS: list[Model] = [
     Model(
         id="gpt-image-2",
@@ -21,23 +40,7 @@ MODELS: list[Model] = [
         streaming=True,
         parameter_constraints={
             ImageParameter.PARTIAL_IMAGES: Range(min=0, max=3),
-            ImageParameter.ASPECT_RATIO: Dimensions(
-                min_pixels=655_360,
-                max_pixels=3840 * 2160,  # 8,294,400
-                min_aspect_ratio=1 / 3,
-                max_aspect_ratio=3,
-                multiple_of=16,
-                max_dimension=3840,
-                presets={
-                    "Square": "1024x1024",
-                    "Landscape": "1536x1024",
-                    "Portrait": "1024x1536",
-                    "Square 2K": "2048x2048",
-                    "Landscape 2K": "2048x1152",
-                    "Landscape 4K": "3840x2160",
-                    "Portrait 4K": "2160x3840",
-                },
-            ),
+            ImageParameter.ASPECT_RATIO: _IMAGE_SIZE,
             ImageParameter.QUALITY: Choice(options=["low", "medium", "high", "auto"]),
             ImageParameter.NUM_IMAGES: Range(min=1, max=10),
             ImageParameter.OUTPUT_FORMAT: Choice(options=["png", "jpeg", "webp"]),
@@ -58,23 +61,7 @@ MODELS: list[Model] = [
         streaming=True,
         parameter_constraints={
             ImageParameter.PARTIAL_IMAGES: Range(min=0, max=3),
-            ImageParameter.ASPECT_RATIO: Dimensions(
-                min_pixels=655_360,
-                max_pixels=3840 * 2160,  # 8,294,400
-                min_aspect_ratio=1 / 3,
-                max_aspect_ratio=3,
-                multiple_of=16,
-                max_dimension=3840,
-                presets={
-                    "Square": "1024x1024",
-                    "Landscape": "1536x1024",
-                    "Portrait": "1024x1536",
-                    "Square 2K": "2048x2048",
-                    "Landscape 2K": "2048x1152",
-                    "Landscape 4K": "3840x2160",
-                    "Portrait 4K": "2160x3840",
-                },
-            ),
+            ImageParameter.ASPECT_RATIO: _IMAGE_SIZE,
             ImageParameter.QUALITY: Choice(
                 options=["low", "medium", "high", "xhigh", "max", "auto"]
             ),
@@ -97,10 +84,10 @@ MODELS: list[Model] = [
         streaming=True,
         parameter_constraints={
             ImageParameter.PARTIAL_IMAGES: Range(min=0, max=3),
-            ImageParameter.ASPECT_RATIO: Choice(
-                options=["1024x1024", "1536x1024", "1024x1536", "auto"]
+            ImageParameter.ASPECT_RATIO: _IMAGE_SIZE,
+            ImageParameter.QUALITY: Choice(
+                options=["low", "medium", "high", "xhigh", "max", "auto"]
             ),
-            ImageParameter.QUALITY: Choice(options=["low", "medium", "high", "auto"]),
             ImageParameter.NUM_IMAGES: Range(min=1, max=10),
             ImageParameter.OUTPUT_FORMAT: Choice(options=["png", "jpeg", "webp"]),
             ImageParameter.BACKGROUND: Choice(
@@ -120,23 +107,7 @@ MODELS: list[Model] = [
         streaming=True,
         parameter_constraints={
             ImageParameter.PARTIAL_IMAGES: Range(min=0, max=3),
-            ImageParameter.ASPECT_RATIO: Dimensions(
-                min_pixels=655_360,
-                max_pixels=3840 * 2160,  # 8,294,400
-                min_aspect_ratio=1 / 3,
-                max_aspect_ratio=3,
-                multiple_of=16,
-                max_dimension=3840,
-                presets={
-                    "Square": "1024x1024",
-                    "Landscape": "1536x1024",
-                    "Portrait": "1024x1536",
-                    "Square 2K": "2048x2048",
-                    "Landscape 2K": "2048x1152",
-                    "Landscape 4K": "3840x2160",
-                    "Portrait 4K": "2160x3840",
-                },
-            ),
+            ImageParameter.ASPECT_RATIO: _IMAGE_SIZE,
             ImageParameter.QUALITY: Choice(
                 options=["low", "medium", "high", "xhigh", "max", "auto"]
             ),
@@ -159,10 +130,10 @@ MODELS: list[Model] = [
         streaming=True,
         parameter_constraints={
             ImageParameter.PARTIAL_IMAGES: Range(min=0, max=3),
-            ImageParameter.ASPECT_RATIO: Choice(
-                options=["1024x1024", "1536x1024", "1024x1536", "auto"]
+            ImageParameter.ASPECT_RATIO: _IMAGE_SIZE,
+            ImageParameter.QUALITY: Choice(
+                options=["low", "medium", "high", "xhigh", "max", "auto"]
             ),
-            ImageParameter.QUALITY: Choice(options=["low", "medium", "high", "auto"]),
             ImageParameter.NUM_IMAGES: Range(min=1, max=10),
             ImageParameter.OUTPUT_FORMAT: Choice(options=["png", "jpeg", "webp"]),
             ImageParameter.BACKGROUND: Choice(

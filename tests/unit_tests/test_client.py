@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from celeste.auth import NoAuth
-from celeste.client import ModalityClient
+from celeste.client import APIMixin, ModalityClient
 from celeste.constraints import Str
 from celeste.core import Modality, Operation, Provider
 from celeste.exceptions import StreamingNotSupportedError, UnsupportedParameterWarning
@@ -167,3 +167,12 @@ def test_sync_namespace_delegates_to_async_prediction() -> None:
 
     assert result is expected
     client.generate.assert_awaited_once_with("hello", temperature=0.2)
+
+
+def test_header_overrides_are_case_insensitive() -> None:
+    defaults = {"Content-Type": "application/json", "Accept": "application/json"}
+    merged = APIMixin._merge_headers(
+        defaults, {"content-TYPE": "text/plain", "ACCEPT": "text/plain"}
+    )
+    assert merged == {"Content-Type": "text/plain", "Accept": "text/plain"}
+    assert defaults["Accept"] == "application/json"

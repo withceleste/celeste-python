@@ -55,7 +55,7 @@ class MetaTextClient(OpenResponsesTextClient):
         ):
             include = request_body.setdefault("include", [])
             if "web_search_call.results" not in include:
-                include.append("web_search_call.results")
+                request_body["include"] = [*include, "web_search_call.results"]
         return request_body
 
     def _parse_grounding(self, response_data: dict[str, Any]) -> Grounding | None:

@@ -11,7 +11,7 @@ from celeste.messages import (
     request_messages,
     require_part,
 )
-from celeste.mime_types import ImageMimeType
+from celeste.mime_types import DocumentMimeType, ImageMimeType
 from celeste.parameters import ParameterMapper
 from celeste.providers.anthropic.messages.client import (
     AnthropicMessagesClient as AnthropicMessagesMixin,
@@ -229,6 +229,12 @@ class AnthropicTextClient(AnthropicMessagesMixin, TextClient):
 
         doc_bytes = doc.get_bytes()
         mime = doc.mime_type or detect_mime_type(doc_bytes)
+        if mime == DocumentMimeType.TXT:
+            return {
+                "type": "text",
+                "media_type": mime,
+                "data": doc_bytes.decode("utf-8"),
+            }
         mime_str = str(mime) if mime else "application/pdf"
 
         base64_data = base64.b64encode(doc_bytes).decode("utf-8")

@@ -17,6 +17,20 @@ from celeste.tools import ToolResult
 from tests.unit_tests.conftest import async_iter
 
 
+async def test_vertex_retains_finish_message() -> None:
+    candidate = {"finishReason": "MAX_TOKENS", "finishMessage": "Token limit reached"}
+    event = {"candidates": [candidate]}
+    client = object.__new__(GoogleVertexTextClient)
+    finish = client._get_finish_reason(event)
+    assert finish is not None
+    assert finish.reason == "MAX_TOKENS"
+    assert finish.message == "Token limit reached"
+
+    stream = GoogleVertexTextStream(async_iter([event]))
+    chunks = [chunk async for chunk in stream]
+    assert chunks[0].finish_reason == stream.output.finish_reason == finish
+
+
 async def test_google_stream_replays_native_tool_parts_verbatim() -> None:
     parts = [
         {

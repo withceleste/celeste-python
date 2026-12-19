@@ -19,6 +19,7 @@ from celeste.utils import build_data_url
 from ...client import ImagesClient
 from ...io import (
     ImageChunk,
+    ImageFinishReason,
     ImageInput,
     ImageUsage,
 )
@@ -57,10 +58,10 @@ class BytePlusImagesStream(_BytePlusImagesStream, ImagesStream):
                 metadata={"event_data": event_data, "error": error},
             )
 
-        # Handle completed event (usage only)
-        usage = self._get_chunk_usage(event_data)
-        if usage is not None:
-            self._completed_usage = usage
+        if self._parse_stream_error(event_data) is not None:
+            return super()._parse_chunk(event_data)
+        if event_data.get("type") == "image_generation.completed":
+            self._completed_usage = self._get_chunk_usage(event_data)
             self._completed_event_data = event_data
             return None
 
@@ -86,12 +87,21 @@ class BytePlusImagesStream(_BytePlusImagesStream, ImagesStream):
             metadata={"event_data": event_data},
         )
 
-    def _aggregate_content(self, chunks: list[ImageChunk]) -> ImageArtifact:
-        """Aggregate image content from chunks."""
-        for chunk in reversed(chunks):
-            if "error" not in chunk.metadata:
-                return chunk.content
-        return chunks[-1].content
+    def _aggregate_content(self, chunks: list[ImageChunk]) -> ImageContent:
+        """Keep every successful image from the series."""
+        images = [chunk.content for chunk in chunks if "error" not in chunk.metadata]
+        if not images:
+            msg = "No image content found in BytePlus stream"
+            raise ValidationError(msg)
+        return images[0] if len(images) == 1 else images
+
+    def _aggregate_finish_reason(
+        self, chunks: list[ImageChunk]
+    ) -> ImageFinishReason | None:
+        """Read completion even when the final event contains no image."""
+        if self._completed_event_data is not None:
+            return self._get_chunk_finish_reason(self._completed_event_data)
+        return super()._aggregate_finish_reason(chunks)
 
     def _aggregate_usage(self, chunks: list[ImageChunk]) -> ImageUsage:
         """Override: Use usage from completed event."""
@@ -131,27 +141,23 @@ class BytePlusImagesClient(BytePlusImagesMixin, ImagesClient):
     def _parse_content(
         self,
         response_data: dict[str, Any],
-    ) -> ImageArtifact:
-        """Parse content from response."""
-        content = super()._parse_content(response_data)
-        if not content:
+    ) -> ImageContent:
+        """Parse one image or a series, preserving the provider's order."""
+        images = []
+        for item in super()._parse_content(response_data):
+            mime_type = _image_mime_type(item)
+            if url := item.get("url"):
+                images.append(ImageArtifact(url=url, mime_type=mime_type))
+            elif data := item.get("b64_json"):
+                images.append(ImageArtifact(data=data, mime_type=mime_type))
+            elif "error" not in item:
+                msg = "No image URL or base64 data in BytePlus response"
+                raise ValidationError(msg)
+
+        if not images:
             msg = "No image content found in BytePlus response"
             raise ValidationError(msg)
-
-        image_data = content[0]
-        if image_data.get("url"):
-            return ImageArtifact(
-                url=image_data["url"],
-                mime_type=_image_mime_type(image_data),
-            )
-        if image_data.get("b64_json"):
-            return ImageArtifact(
-                data=image_data["b64_json"],
-                mime_type=_image_mime_type(image_data),
-            )
-
-        msg = "No image URL or base64 data in BytePlus response"
-        raise ValidationError(msg)
+        return images[0] if len(images) == 1 else images
 
     def _build_request(
         self,
