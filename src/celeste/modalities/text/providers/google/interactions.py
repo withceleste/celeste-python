@@ -18,6 +18,7 @@ from celeste.providers.google.interactions.streaming import (
     reconstruct_steps,
 )
 from celeste.providers.google.interactions.tools import (
+    is_native_replay_step,
     native_replay_steps,
     tool_calls_from_steps,
 )
@@ -160,7 +161,9 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
                 continue
 
             turn_type = "model_output" if msg.role == Role.ASSISTANT else "user_input"
-            if msg.signature:
+            if msg.signature and any(
+                is_native_replay_step(step) for step in msg.signature
+            ):
                 turns.extend(msg.signature)
                 if any(
                     step.get("type") in {"model_output", "function_call"}
