@@ -82,7 +82,7 @@ class APIMixin(ABC):
         base = self.base_url if self.base_url is not None else self._default_base_url
         return f"{base.rstrip('/')}{endpoint}"
 
-    def _queue_url(self, url: str) -> str:
+    def _build_queue_url(self, url: str) -> str:
         """Route queue links through an explicit base URL exactly once."""
         if self.base_url is None or url.startswith(self.base_url.rstrip("/") + "/"):
             return url

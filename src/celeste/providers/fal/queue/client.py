@@ -75,7 +75,7 @@ class FalQueueClient(APIMixin):
                 raise TimeoutError(msg)
 
             poll_response = await self.http_client.get(
-                self._queue_url(status_url),
+                self._build_queue_url(status_url),
                 headers=poll_headers,
             )
             self._handle_error_response(poll_response)
@@ -84,7 +84,7 @@ class FalQueueClient(APIMixin):
 
             if status == "COMPLETED":
                 result_response = await self.http_client.get(
-                    self._queue_url(response_url),
+                    self._build_queue_url(response_url),
                     headers=poll_headers,
                 )
                 self._handle_error_response(result_response)

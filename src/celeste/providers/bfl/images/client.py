@@ -85,7 +85,7 @@ class BFLImagesClient(APIMixin):
                 raise TimeoutError(msg)
 
             poll_response = await self.http_client.get(
-                self._queue_url(polling_url),
+                self._build_queue_url(polling_url),
                 headers=poll_headers,
             )
 

@@ -79,8 +79,8 @@ def test_parse_content_multiple_rles_with_metadata() -> None:
 def test_queue_urls_respect_proxy_paths_and_encoded_query() -> None:
     client = _client()
     upstream = "https://queue.fal.run/jobs/1?token=a%2Fb"
-    assert client._queue_url(upstream) == upstream
+    assert client._build_queue_url(upstream) == upstream
     client.base_url = "https://gateway.example/fal/"
     expected = "https://gateway.example/fal/jobs/1?token=a%2Fb"
-    assert client._queue_url(upstream) == expected
-    assert client._queue_url(expected) == expected
+    assert client._build_queue_url(upstream) == expected
+    assert client._build_queue_url(expected) == expected
