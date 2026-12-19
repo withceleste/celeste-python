@@ -93,7 +93,7 @@ class XAIVideosClient(APIMixin):
                 if isinstance(error, dict):
                     error = error.get("message") or error
                 raise RuntimeError(error)
-            if status == "pending" or status_response.status_code == 202:
+            if status == config.STATUS_PENDING or status_response.status_code == 202:
                 continue
             return video_obj
 
