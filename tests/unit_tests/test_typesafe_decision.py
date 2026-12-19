@@ -118,6 +118,13 @@ def test_decision_json_preserves_objects_and_nested_images() -> None:
         state={
             "quantity": 4,
             "item": {"url": "tea"},
+            "document": {
+                "url": None,
+                "data": "abc",
+                "path": None,
+                "mime_type": "text/plain",
+                "metadata": {},
+            },
             "photos": [ImageArtifact(data=b"abc")],
         },
         questions={"in_stock": BooleanQuestion(instructions={"threshold": 3})},

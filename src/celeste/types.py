@@ -18,8 +18,8 @@ type JsonValue = (
 )
 
 
-def _decision_image(value: object) -> object:
-    """Only decode complete image records from otherwise arbitrary JSON objects."""
+def validate_decision_image(value: object) -> object:
+    """Only try the image branch for complete serialized artifacts."""
     if isinstance(value, dict) and value.keys() != ImageArtifact.model_fields.keys():
         msg = "Expected a serialized image artifact"
         raise ValueError(msg)
@@ -31,7 +31,7 @@ type DecisionValue = (
     | int
     | float
     | bool
-    | Annotated[ImageArtifact, BeforeValidator(_decision_image)]
+    | Annotated[ImageArtifact, BeforeValidator(validate_decision_image)]
     | dict[str, DecisionValue]
     | list[DecisionValue]
     | None
