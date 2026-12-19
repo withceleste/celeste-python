@@ -5,11 +5,8 @@ from abc import ABC, abstractmethod
 from enum import StrEnum
 from typing import Any, ClassVar, Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-)
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic_core import from_json
 
 from celeste.exceptions import ValidationError
 from celeste.structured_outputs import dump_for_replay
@@ -113,16 +110,11 @@ def _tool_parameter_models(tools: object | None) -> dict[str, type[BaseModel]]:
     return models
 
 
-def reject_constant(value: str) -> None:
-    """Reject the nonfinite literals accepted by Python's JSON decoder."""
-    raise ValueError(value)
-
-
 def _parse_tool_arguments(arguments: object, *, name: str) -> dict[str, Any]:
     """Decode completed tool arguments without inventing empty inputs."""
     if isinstance(arguments, str):
         try:
-            arguments = json.loads(arguments, parse_constant=reject_constant)
+            arguments = from_json(arguments, allow_inf_nan=False)
         except ValueError as exc:
             raise ValidationError(
                 f"Tool call '{name}' arguments are not valid JSON"
