@@ -25,6 +25,11 @@ from celeste.modalities.text.providers.openai import OpenAITextClient
 from celeste.providers.google.auth import GoogleADC
 
 
+def test_registered_models_round_trip_through_json() -> None:
+    for model in celeste.list_models():
+        assert Model.model_validate_json(model.model_dump_json()) == model
+
+
 @pytest.fixture
 def text_model() -> Model:
     return Model(

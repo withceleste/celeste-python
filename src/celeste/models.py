@@ -1,8 +1,8 @@
 """Models and model registry for Celeste."""
 
-from pydantic import BaseModel, Field, SerializeAsAny, computed_field
+from pydantic import BaseModel, Field, SerializeAsAny, computed_field, field_validator
 
-from celeste.constraints import Constraint
+from celeste.constraints import CONSTRAINT_TYPES, Constraint
 from celeste.core import InputType, Modality, Operation, Provider
 from celeste.io import get_constraint_input_type
 
@@ -24,6 +24,23 @@ class Model(BaseModel):
             "not a claim about the upstream vendor's capability."
         ),
     )
+
+    @field_validator("parameter_constraints", mode="before")
+    @classmethod
+    def _deserialize_constraints(cls, value: object) -> object:
+        """Restore serialized constraints and keep existing instances intact."""
+        if not isinstance(value, dict):
+            return value
+        constraints = value.copy()
+        for key, item in value.items():
+            if not isinstance(item, dict):
+                continue
+            name = item.get("type")
+            if not isinstance(name, str) or name not in CONSTRAINT_TYPES:
+                msg = f"Unknown constraint type: {name!r}"
+                raise ValueError(msg)
+            constraints[key] = CONSTRAINT_TYPES[name].model_validate(item)
+        return constraints
 
     @property
     def supported_parameters(self) -> set[str]:
@@ -93,6 +110,10 @@ def register_models(
 
         # Update constraints
         registered.parameter_constraints.update(model.parameter_constraints)
+
+        # Modality-specific validators are loaded with their models.
+        for constraint in model.parameter_constraints.values():
+            CONSTRAINT_TYPES.setdefault(constraint.type, type(constraint))
 
         # Merge model's pre-existing operations
         for mod, ops in model.operations.items():
