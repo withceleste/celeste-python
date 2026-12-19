@@ -15,11 +15,11 @@ from anyio.from_thread import start_blocking_portal
 
 from celeste.artifacts import Artifact
 from celeste.core import Modality, Protocol, Provider, UsageField
-from celeste.exceptions import StreamNotExhaustedError
+from celeste.exceptions import StreamNotExhaustedError, StreamReadPendingError
 from celeste.io import Input, Output, Usage
 from celeste.messages import request_messages
 from celeste.models import Model
-from celeste.streaming import PendingReadError, Stream
+from celeste.streaming import Stream
 from celeste.tools import ToolCall, ToolResult
 from celeste.types import (
     AudioPart,
@@ -441,7 +441,7 @@ class _TracedStream:
             raise StopAsyncIteration
         try:
             chunk = await self._inner.__anext__()
-        except PendingReadError:
+        except StreamReadPendingError:
             raise
         except (StopAsyncIteration, asyncio.CancelledError):
             self._finalize()

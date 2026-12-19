@@ -18,7 +18,11 @@ from typing import Any, ClassVar, Self, Unpack
 import httpx
 from anyio.from_thread import start_blocking_portal
 
-from celeste.exceptions import StreamEventError, StreamNotExhaustedError
+from celeste.exceptions import (
+    StreamEventError,
+    StreamNotExhaustedError,
+    StreamReadPendingError,
+)
 from celeste.grounding import Grounding
 from celeste.io import Chunk as ChunkBase, FinishReason, Output, Usage
 from celeste.parameters import Parameters
@@ -38,10 +42,6 @@ async def enrich_stream_errors(
     except httpx.HTTPStatusError as e:
         error_handler(e.response)
         raise  # Unreachable — error_handler always raises for error responses
-
-
-class PendingReadError(RuntimeError):
-    """Another consumer already owns the next read on this stream."""
 
 
 class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
@@ -376,7 +376,7 @@ class Stream[Out: Output, Params: Parameters, Chunk: ChunkBase](ABC):
         if self._closed:
             raise StopAsyncIteration
         if self._pending is not None:
-            raise PendingReadError("Stream already has a pending next chunk")
+            raise StreamReadPendingError()
 
         try:
             while not self._terminated:
