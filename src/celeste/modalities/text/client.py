@@ -36,18 +36,6 @@ class TextClient(
         """Return the Output class for text modality."""
         return TextOutput
 
-    def _history(self, inputs: TextInput) -> list[Message | ToolResult]:
-        """Keep native replay state only for the backend that produced it."""
-        history = list(inputs.messages or [])
-        for index, message in enumerate(history):
-            if not isinstance(message, Message) or message.replay_source is None:
-                continue
-            update: dict[str, Any] = {"replay_source": None}
-            if message.replay_source != (self.provider or self.protocol):
-                update.update(signature=None, container=None, reasoning=None)
-            history[index] = message.model_copy(update=update)
-        return history
-
     async def generate(
         self,
         prompt: str | None = None,

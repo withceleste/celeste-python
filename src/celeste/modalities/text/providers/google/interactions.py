@@ -129,8 +129,9 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
         turns: list[dict[str, Any]] = []
 
         for msg in request_messages(
+            provider=self.provider or self.protocol,
             prompt=inputs.prompt,
-            messages=self._history(inputs),
+            messages=inputs.messages,
             image=inputs.image,
             video=inputs.video,
             audio=inputs.audio,

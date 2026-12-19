@@ -75,7 +75,9 @@ class TextOutput(Output[TextContent]):
             reasoning=self.reasoning,
             signature=self.signature,
             container=self.container,
-            replay_source=source if self.signature or self.container else None,
+            replay_source=source
+            if self.signature or self.container or self.reasoning
+            else None,
         )
 
 

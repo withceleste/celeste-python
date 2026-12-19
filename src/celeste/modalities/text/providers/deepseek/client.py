@@ -9,9 +9,9 @@ from celeste.providers.deepseek.chat.client import (
 from celeste.providers.deepseek.chat.streaming import (
     DeepSeekChatStream as _DeepSeekChatStream,
 )
+from celeste.tools import ToolResult
 from celeste.types import Message, Role, TextContent
 
-from ...io import TextInput
 from ...protocols.chatcompletions.client import (
     ChatCompletionsTextClient,
     ChatCompletionsTextStream as _ChatCompletionsTextStream,
@@ -27,18 +27,16 @@ class DeepSeekTextStream(_DeepSeekChatStream, _ChatCompletionsTextStream):
 class DeepSeekTextClient(DeepSeekChatMixin, ChatCompletionsTextClient):
     """DeepSeek text client."""
 
-    def _init_request(self, inputs: TextInput) -> dict[str, Any]:
-        request = super()._init_request(inputs)
-        for source, serialized in zip(
-            inputs.messages or [], request["messages"], strict=False
+    def _serialize_message(self, message: Message | ToolResult) -> dict[str, Any]:
+        """Include reasoning content on assistant turns."""
+        serialized = super()._serialize_message(message)
+        if (
+            isinstance(message, Message)
+            and message.role == Role.ASSISTANT
+            and message.reasoning is not None
         ):
-            if (
-                isinstance(source, Message)
-                and source.role == Role.ASSISTANT
-                and source.reasoning is not None
-            ):
-                serialized["reasoning_content"] = source.reasoning
-        return request
+            serialized["reasoning_content"] = message.reasoning
+        return serialized
 
     @classmethod
     def parameter_mappers(cls) -> list[ParameterMapper[TextContent]]:

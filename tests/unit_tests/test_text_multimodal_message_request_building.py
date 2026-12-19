@@ -1,5 +1,6 @@
 """Unit tests for provider request building from multimodal messages."""
 
+import pytest
 from pydantic import SecretStr
 
 from celeste import (
@@ -28,9 +29,11 @@ from celeste.mime_types import (
     ImageMimeType,
     VideoMimeType,
 )
+from celeste.modalities.text.client import TextClient
 from celeste.modalities.text.io import TextInput, TextOutput
 from celeste.modalities.text.providers.anthropic.client import AnthropicTextClient
 from celeste.modalities.text.providers.cohere.client import CohereTextClient
+from celeste.modalities.text.providers.deepseek.client import DeepSeekTextClient
 from celeste.modalities.text.providers.google.interactions import (
     GoogleInteractionsTextClient,
 )
@@ -327,3 +330,25 @@ def test_native_replay_is_scoped_to_the_source_of_the_message() -> None:
     )
     reverse = claude._init_request(TextInput(messages=[reply.message]))
     assert reverse["messages"][0]["content"] == [{"type": "text", "text": "Berlin"}]
+
+
+@pytest.mark.parametrize(
+    ("client_type", "provider"),
+    [
+        (DeepSeekTextClient, Provider.DEEPSEEK),
+        (MoonshotTextClient, Provider.MOONSHOT),
+        (MistralTextClient, Provider.MISTRAL),
+    ],
+)
+def test_chat_completions_omits_foreign_reasoning(
+    client_type: type[TextClient],
+    provider: Provider,
+) -> None:
+    client = client_type(
+        model=_model(provider), provider=provider, auth=_auth(provider)
+    )
+    answer = TextOutput(
+        content="Paris", reasoning="Plan", metadata={"provider": Provider.ANTHROPIC}
+    )
+    request = client._init_request(TextInput(messages=[answer.message]))
+    assert request["messages"] == [{"role": "assistant", "content": "Paris"}]

@@ -103,6 +103,7 @@ def _user_message(
 
 def request_messages(
     *,
+    provider: str | None = None,
     prompt: str | None = None,
     messages: list[Message | ToolResult] | None = None,
     image: ImageContent | None = None,
@@ -111,7 +112,16 @@ def request_messages(
     document: DocumentContent | None = None,
 ) -> list[Message | ToolResult]:
     """Return full request messages, appending top-level media as a user turn."""
-    result = list(messages or [])
+    result: list[Message | ToolResult] = []
+    for message in messages or []:
+        if isinstance(message, Message) and message.replay_source is not None:
+            # Only the original backend can replay its native state.
+            update = {"replay_source": None}
+            if message.replay_source != provider:
+                update.update(signature=None, container=None, reasoning=None)
+            message = message.model_copy(update=update)
+        result.append(message)
+
     extra_message = _user_message(
         prompt=prompt,
         image=image,

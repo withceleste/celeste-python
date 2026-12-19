@@ -132,8 +132,9 @@ class AnthropicTextClient(AnthropicMessagesMixin, TextClient):
         container_id: str | None = None
 
         for message in request_messages(
+            provider=self.provider or self.protocol,
             prompt=inputs.prompt,
-            messages=self._history(inputs),
+            messages=inputs.messages,
             image=inputs.image,
             video=inputs.video,
             audio=inputs.audio,
