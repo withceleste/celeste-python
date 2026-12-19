@@ -27,16 +27,18 @@ GOOGLE_AUDIO_MIME_TYPES: dict[str, AudioMimeType] = {
 } | {"audio/mpeg": AudioMimeType.MP3}
 
 
-def audio_artifact(part: dict[str, Any], data: bytes | str | None) -> AudioArtifact:
+def build_audio_artifact(
+    part: dict[str, Any], data: bytes | str | None
+) -> AudioArtifact:
     """Build an audio artifact from inline data or a URI and format details."""
-    codec, rate = split_sample_rate(part.get("mime_type") or "")
+    mime_type, sample_rate = split_sample_rate(part.get("mime_type") or "")
     metadata = {key: part[key] for key in ("sample_rate", "channels") if part.get(key)}
-    if rate:
-        metadata.setdefault("sample_rate", rate)
+    if sample_rate:
+        metadata.setdefault("sample_rate", sample_rate)
     return AudioArtifact(
         data=data,
         url=None if data else part.get("uri"),
-        mime_type=GOOGLE_AUDIO_MIME_TYPES.get(codec.lower(), AudioMimeType.PCM),
+        mime_type=GOOGLE_AUDIO_MIME_TYPES.get(mime_type.lower(), AudioMimeType.PCM),
         metadata=metadata,
     )
 
@@ -65,7 +67,7 @@ class GoogleAudioStream(_GoogleInteractionsStream, AudioStream):
     def _aggregate_content(self, chunks: list[AudioChunk]) -> AudioArtifact:
         """Aggregate audio bytes from chunks into AudioArtifact."""
         audio_bytes = b"".join(chunk.content for chunk in chunks if chunk.content)
-        return audio_artifact(self._audio_meta, audio_bytes)
+        return build_audio_artifact(self._audio_meta, audio_bytes)
 
 
 class GoogleAudioClient(GoogleInteractionsMixin, AudioClient):
@@ -102,7 +104,7 @@ class GoogleAudioClient(GoogleInteractionsMixin, AudioClient):
                     continue
                 audio_part = part
         if audio_part is not None:
-            return audio_artifact(audio_part, audio_part.get("data"))
+            return build_audio_artifact(audio_part, audio_part.get("data"))
         msg = "No audio content in response"
         raise ValueError(msg)
 
