@@ -3,24 +3,26 @@
 from typing import Any
 
 import pytest
-from pydantic import SecretStr
 
-from celeste import Model
-from celeste.auth import AuthHeader
-from celeste.core import Provider
+from celeste import Modality, create_client
+from celeste.modalities.text.client import TextClient
 from celeste.modalities.text.io import TextInput
-from celeste.modalities.text.providers.google.vertex import (
-    GoogleVertexTextClient,
-    GoogleVertexTextStream,
-)
+from celeste.modalities.text.providers.google.vertex import GoogleVertexTextStream
+from celeste.providers.google.auth import GoogleADC
 from celeste.tools import ToolResult
 from tests.unit_tests.conftest import async_iter
 
 
-async def test_vertex_retains_finish_message() -> None:
+@pytest.fixture
+def client() -> TextClient:
+    return create_client(
+        Modality.TEXT, model="gemini-3.5-flash-lite", auth=GoogleADC(project_id="test")
+    )
+
+
+async def test_vertex_retains_finish_message(client: TextClient) -> None:
     candidate = {"finishReason": "MAX_TOKENS", "finishMessage": "Token limit reached"}
     event = {"candidates": [candidate]}
-    client = object.__new__(GoogleVertexTextClient)
     finish = client._get_finish_reason(event)
     assert finish is not None
     assert finish.reason == "MAX_TOKENS"
@@ -31,7 +33,9 @@ async def test_vertex_retains_finish_message() -> None:
     assert chunks[0].finish_reason == stream.output.finish_reason == finish
 
 
-async def test_google_stream_replays_native_tool_parts_verbatim() -> None:
+async def test_google_stream_replays_native_tool_parts_verbatim(
+    client: TextClient,
+) -> None:
     parts = [
         {
             "toolCall": {
@@ -72,7 +76,6 @@ async def test_google_stream_replays_native_tool_parts_verbatim() -> None:
     assert output.signature == parts
     assert output.tool_calls[0].id == "audio-1"
 
-    client = vertex_client()
     request = client._init_request(
         TextInput(
             messages=[
@@ -91,7 +94,9 @@ async def test_google_stream_replays_native_tool_parts_verbatim() -> None:
 
 
 @pytest.mark.parametrize("bundled", [False, True])
-async def test_google_vertex_preserves_all_text_parts(bundled: bool) -> None:
+async def test_google_vertex_preserves_all_text_parts(
+    client: TextClient, bundled: bool
+) -> None:
     parts = [
         {"text": "private thought", "thought": True, "thoughtSignature": "sig"},
         {"text": "Let me calculate. "},
@@ -103,7 +108,6 @@ async def test_google_vertex_preserves_all_text_parts(bundled: bool) -> None:
     response = {
         "candidates": [{"content": {"parts": parts}}, other_candidate],
     }
-    client = object.__new__(GoogleVertexTextClient)
     expected = "Let me calculate. The answer is 4."
     assert client._parse_content(response) == expected
     assert client._parse_reasoning(response) == ("private thought", parts)
@@ -122,11 +126,11 @@ async def test_google_vertex_preserves_all_text_parts(bundled: bool) -> None:
     assert stream.output.signature == parts
 
 
-def test_google_vertex_non_text_parts_do_not_emit_text() -> None:
+def test_google_vertex_non_text_parts_do_not_emit_text(client: TextClient) -> None:
     stream = object.__new__(GoogleVertexTextStream)
     for parts in ([], [{"thought": True, "text": "private"}], [{"text": None}]):
         response = {"candidates": [{"content": {"parts": parts}}]}
-        assert object.__new__(GoogleVertexTextClient)._parse_content(response) == ""
+        assert client._parse_content(response) == ""
         assert stream._parse_chunk_content(response) is None
     assert stream._parse_chunk_content({}) is None
 
@@ -139,20 +143,9 @@ async def test_google_stream_joins_thought_parts() -> None:
     assert stream.output.reasoning == "Thinking more"
 
 
-def vertex_client() -> GoogleVertexTextClient:
-    return GoogleVertexTextClient(
-        model=Model(
-            id="test-model", provider=Provider.GOOGLE, display_name="Test Model"
-        ),
-        provider=Provider.GOOGLE,
-        auth=AuthHeader(secret=SecretStr("test")),
-    )
-
-
-async def test_vertex_replays_signed_visible_text_once() -> None:
+async def test_vertex_replays_signed_visible_text_once(client: TextClient) -> None:
     parts = [{"text": "Hello", "thoughtSignature": "signed"}]
     event = {"candidates": [{"content": {"parts": parts}}]}
-    client = vertex_client()
     assert client._parse_reasoning(event) == (None, parts)
     stream = GoogleVertexTextStream(async_iter([event]))
     _ = [chunk async for chunk in stream]
@@ -160,8 +153,9 @@ async def test_vertex_replays_signed_visible_text_once() -> None:
     assert request["contents"] == [{"role": "model", "parts": parts}]
 
 
-def test_vertex_groups_parallel_results_separately_from_user_input() -> None:
-    client = vertex_client()
+def test_vertex_groups_parallel_results_separately_from_user_input(
+    client: TextClient,
+) -> None:
     results = [
         ToolResult(tool_call_id=city, name="weather", content={"temp": 5})
         for city in ("Lima", "Oslo")
