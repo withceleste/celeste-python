@@ -72,6 +72,8 @@ def test_range_accepts_contract_values(constraint: Range, values: list[float]) -
         (Range(min=0, max=10), -1, "Must be between"),
         (Range(min=0, max=10), 11, "Must be between"),
         (Range(min=0, max=10, step=2), 3, "match step"),
+        (Range(min=0, max=10**16, step=2), 2**52 + 1, "match step"),
+        (Range(min=0, max=10**16, step=2), 2**53 + 1, "match step"),
         (Range(min=0, max=10, special_values=[-1]), -2, "Must be between"),
     ],
 )

@@ -89,12 +89,21 @@ class Range(Constraint):
 
         # Validate step if provided
         if self.step is not None:
-            remainder = (value - self.min) % self.step
-            # Subtracting the lower bound can lose precision for small steps.
-            tolerance = max(self.step * 1e-9, math.ulp(value), math.ulp(self.min))
-            if min(remainder, self.step - remainder) > tolerance:
+            step = self.step
+            if (
+                isinstance(value, int)
+                and isinstance(self.min, int)
+                and step.is_integer()
+            ):
+                # Preserve integer precision even beyond the float mantissa.
+                step = int(step)
+                tolerance = 0.0
+            else:
+                tolerance = max(step * 1e-9, math.ulp(value), math.ulp(self.min))
+            remainder = (value - self.min) % step
+            if min(remainder, step - remainder) > tolerance:
                 closest_below = value - remainder
-                closest_above = closest_below + self.step
+                closest_above = closest_below + step
                 msg = f"Value must match step {self.step}. Nearest valid: {closest_below} or {closest_above}, got {value!r}"
                 raise ConstraintViolationError(msg)
 
