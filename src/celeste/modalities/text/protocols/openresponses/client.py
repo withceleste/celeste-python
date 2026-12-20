@@ -19,7 +19,6 @@ from celeste.protocols.openresponses.streaming import (
     OpenResponsesStream as _OpenResponsesStream,
 )
 from celeste.protocols.openresponses.tools import (
-    parse_annotations,
     parse_content,
     parse_reasoning,
     parse_tool_calls,
@@ -29,12 +28,12 @@ from celeste.types import DocumentPart, ImagePart, Message, Role, TextContent, T
 from celeste.utils import build_data_url
 
 from ...client import TextClient
-from ...grounding import map_url_citation_annotations
 from ...io import (
     TextChunk,
     TextInput,
 )
 from ...streaming import TextStream
+from .grounding import parse_grounding
 from .parameters import OPENRESPONSES_PARAMETER_MAPPERS
 
 
@@ -140,6 +139,22 @@ class OpenResponsesTextStream(_OpenResponsesStream, TextStream):
                 self._response_data = response
         return super()._parse_chunk(event_data)
 
+    def _aggregate_content(self, chunks: list[TextChunk]) -> str:
+        """Prefer completed message items when deltas are absent or partial."""
+        if self._response_data:
+            content = parse_content(self._response_data.get("output", []))
+            if content:
+                return content
+        return super()._aggregate_content(chunks)
+
+    def _aggregate_reasoning(self, chunks: list[TextChunk]) -> str | None:
+        """Preserve boundaries between reasoning parts in the final response."""
+        if self._response_data:
+            reasoning, _ = parse_reasoning(self._response_data.get("output", []))
+            if reasoning:
+                return reasoning
+        return super()._aggregate_reasoning(chunks)
+
     def _aggregate_event_data(self, chunks: list[TextChunk]) -> list[dict[str, Any]]:
         """Prepend response_data, then delegate to base."""
         events: list[dict[str, Any]] = []
@@ -171,9 +186,7 @@ class OpenResponsesTextStream(_OpenResponsesStream, TextStream):
         """Extract URL citations from response.completed data."""
         if self._response_data is None:
             return None
-        return map_url_citation_annotations(
-            parse_annotations(self._response_data.get("output", []))
-        )
+        return parse_grounding(self._response_data.get("output", []))
 
 
 class OpenResponsesTextClient(OpenResponsesMixin, TextClient):
@@ -216,9 +229,7 @@ class OpenResponsesTextClient(OpenResponsesMixin, TextClient):
 
     def _parse_grounding(self, response_data: dict[str, Any]) -> Grounding | None:
         """Parse URL citations from OpenResponses response."""
-        return map_url_citation_annotations(
-            parse_annotations(response_data.get("output", []))
-        )
+        return parse_grounding(response_data.get("output", []))
 
     def _stream_class(self) -> type[TextStream]:
         """Return the Stream class for this provider."""

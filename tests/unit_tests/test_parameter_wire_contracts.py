@@ -764,6 +764,19 @@ def test_user_tools_use_protocol_function_shape(
     assert function["parameters"]["properties"]["value"]["type"] == "integer"
 
 
+def test_responses_preserves_native_tool_fields() -> None:
+    function = {
+        "type": "function",
+        "name": "lookup",
+        "strict": False,
+        "parameters": {"type": "object"},
+    }
+    choice = {"type": "custom", "name": "translate"}
+    tools = [function, {**choice, "format": {"type": "text"}}]
+    assert _map(RESPONSES, T.TOOLS, tools)["tools"] == tools
+    assert _map(RESPONSES, T.TOOL_CHOICE, choice)["tool_choice"] == choice
+
+
 def test_google_media_precedes_text_content() -> None:
     request = {"contents": [{"parts": [{"text": "describe"}]}]}
     parts = _map(IMAGES_VERTEX, IP.REFERENCE_IMAGES, [IMAGE], request)["contents"][0][

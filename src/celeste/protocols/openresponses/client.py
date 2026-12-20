@@ -8,6 +8,7 @@ from celeste.core import UsageField
 from celeste.io import FinishReason
 
 from . import config
+from .tools import is_unfinished_call
 
 
 class OpenResponsesClient(APIMixin):
@@ -113,7 +114,7 @@ class OpenResponsesClient(APIMixin):
     def _parse_content(self, response_data: dict[str, Any]) -> Any:
         """Parse output array from Responses API."""
         output = response_data.get("output", [])
-        if not output:
+        if not output and response_data.get("status") != "incomplete":
             msg = "No output in response"
             raise ValueError(msg)
         return output
@@ -129,7 +130,7 @@ class OpenResponsesClient(APIMixin):
         return FinishReason(reason=None)
 
     def _build_metadata(self, response_data: dict[str, Any]) -> dict[str, Any]:
-        """Preserve refusals and hosted-tool billing markers, excluding output text."""
+        """Keep refusals, unfinished calls and hosted-tool billing markers."""
         metadata = super()._build_metadata(response_data)
         output = []
         for item in response_data.get("output") or []:
@@ -139,6 +140,8 @@ class OpenResponsesClient(APIMixin):
                 output.append(
                     {key: item[key] for key in ("type", "status") if key in item}
                 )
+            elif is_unfinished_call(item, response_data):
+                output.append(item)
             elif item.get("type") == "message":
                 refusals = [
                     part

@@ -40,13 +40,26 @@ class WebSearchMapper(ToolMapper):
 TOOL_MAPPERS: list[ToolMapper] = [WebSearchMapper()]
 
 
+def is_unfinished_call(item: dict[str, Any], response: dict[str, Any]) -> bool:
+    """Distinguish truncated calls from programs waiting for a tool result."""
+    if item.get("type") != "function_call":
+        return False
+    status = item.get("status")
+    if status != "in_progress":
+        return status == "incomplete"
+    # A completed program can be waiting on a client-side function.
+    caller = item.get("caller")
+    if not isinstance(caller, dict) or caller.get("type") != "program":
+        return True
+    return response.get("status") != "completed"
+
+
 def parse_tool_calls(response_data: dict[str, Any]) -> list[ToolCall]:
     """Parse executable tool calls, leaving unfinished items in the raw response."""
     tool_calls: list[ToolCall] = []
     for item in response_data.get("output", []):
-        if item.get("type") != "function_call" or item.get("status") in (
-            "incomplete",
-            "in_progress",
+        if item.get("type") != "function_call" or is_unfinished_call(
+            item, response_data
         ):
             continue
         arguments = _parse_tool_arguments(
@@ -82,12 +95,12 @@ def parse_reasoning(
     for item in output:
         if item.get("type") == "reasoning":
             signature_blocks.append(item)
-            for s in item.get("summary", []):
+            for s in item.get("summary") or []:
                 if s.get("type") == "summary_text":
                     text = s.get("text", "")
                     if text:
                         reasoning_parts.append(text)
-            for c in item.get("content", []):
+            for c in item.get("content") or []:
                 if c.get("type") == "reasoning_text":
                     text = c.get("text", "")
                     if text:
@@ -96,10 +109,14 @@ def parse_reasoning(
     return text, signature_blocks
 
 
-def native_replay_output(output: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def native_replay_output(response: dict[str, Any]) -> list[dict[str, Any]]:
     """Return the full output when a stateless turn must resend every item in order."""
-    if any(item.get("type") not in {"message", "function_call"} for item in output):
-        return output
+    output = response.get("output", [])
+    if any(
+        item.get("type") not in {"message", "function_call"} or item.get("caller")
+        for item in output
+    ):
+        return [item for item in output if not is_unfinished_call(item, response)]
     return []
 
 
@@ -127,6 +144,7 @@ def parse_annotations(output: list[dict[str, Any]]) -> list[dict[str, Any]]:
 __all__ = [
     "TOOL_MAPPERS",
     "WebSearchMapper",
+    "is_unfinished_call",
     "native_replay_output",
     "parse_annotations",
     "parse_content",
