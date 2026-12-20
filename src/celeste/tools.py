@@ -81,6 +81,10 @@ _TOOL_KINDS: dict[str, type[Tool]] = {
     "url_context": UrlContext,
 }
 
+TOOL_TYPES: dict[str, type[Tool]] = {
+    tool.__name__: tool for tool in _TOOL_KINDS.values()
+}
+
 
 def rehydrate_tools(tools: list[ToolDefinition]) -> list[ToolDefinition]:
     """Rebuild Tool instances from kind-tagged dicts (JSON round-trips)."""
@@ -199,6 +203,7 @@ class ToolError[Content](BaseModel):
 
 
 __all__ = [
+    "TOOL_TYPES",
     "CodeExecution",
     "Tool",
     "ToolCall",

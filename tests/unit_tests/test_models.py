@@ -3,11 +3,14 @@
 from typing import Any
 
 import pytest
+from pydantic import create_model
 
 import celeste.models as models_module
 from celeste import Modality, Model, Operation, Provider
-from celeste.constraints import Str
+from celeste.constraints import Range, Str, ToolSupport
+from celeste.exceptions import ConstraintViolationError
 from celeste.models import get_model, list_models, register_models
+from celeste.tools import WebSearch
 
 
 def model(
@@ -119,3 +122,33 @@ def test_get_model_distinguishes_providers_and_warns_when_ambiguous() -> None:
     assert get_model("missing", Provider.OPENAI) is None
     with pytest.warns(UserWarning, match="found in multiple providers"):
         assert get_model("shared").provider is Provider.OPENAI  # type: ignore[union-attr]
+
+
+def test_model_json_restores_validators_and_tools() -> None:
+    original = model("saved")
+    original.parameter_constraints = {
+        "temperature": Range(min=0, max=1),
+        "tools": ToolSupport(tools=[WebSearch]),
+    }
+    restored = Model.model_validate_json(original.model_dump_json())
+    assert restored == original
+    with pytest.raises(ConstraintViolationError):
+        restored.parameter_constraints["temperature"](2)
+
+
+def test_custom_constraints_with_the_same_name_are_scoped_to_the_model() -> None:
+    numeric = create_model("Limit", __base__=Range)
+    text = create_model("Limit", __base__=Str)
+    first, second = model("first"), model("second")
+    first.parameter_constraints = {"value": numeric(min=0, max=1)}
+    second.parameter_constraints = {"value": text()}
+    register_models([first, second])
+    for original in (first, second):
+        assert Model.model_validate_json(original.model_dump_json()) == original
+
+
+def test_model_rejects_unknown_constraint_tags() -> None:
+    data = model("saved").model_dump()
+    data["parameter_constraints"] = {"temperature": {"type": "Unknown"}}
+    with pytest.raises(ValueError, match="Unknown constraint type"):
+        Model.model_validate(data)

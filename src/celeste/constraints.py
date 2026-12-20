@@ -5,7 +5,7 @@ import re
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar, get_args, get_origin
 
-from pydantic import BaseModel, Field, computed_field, field_serializer
+from pydantic import BaseModel, Field, computed_field, field_serializer, field_validator
 
 from celeste.artifacts import (
     AudioArtifact,
@@ -21,7 +21,7 @@ from celeste.mime_types import (
     MimeType,
     VideoMimeType,
 )
-from celeste.tools import Tool, ToolChoice
+from celeste.tools import TOOL_TYPES, Tool, ToolChoice
 from celeste.types import OutputSchema
 
 
@@ -415,6 +415,17 @@ class ToolSupport(Constraint):
     tools: list[type[Tool]]
     custom_tools: bool = True
 
+    @field_validator("tools", mode="before")
+    @classmethod
+    def _deserialize_tools(cls, value: object) -> object:
+        """Resolve serialized tool names to the same classes used for validation."""
+        if not isinstance(value, list):
+            return value
+        return [
+            TOOL_TYPES.get(item, item) if isinstance(item, str) else item
+            for item in value
+        ]
+
     @field_serializer("tools")
     @classmethod
     def _serialize_tools(cls, v: list[type[Tool]]) -> list[str]:
@@ -453,7 +464,34 @@ class ToolChoiceSupport(Constraint):
         return value
 
 
+CONSTRAINT_TYPES: dict[str, type[Constraint]] = {
+    constraint.__name__: constraint
+    for constraint in (
+        AudioConstraint,
+        AudiosConstraint,
+        Bool,
+        Choice,
+        Dimensions,
+        DocumentConstraint,
+        DocumentsConstraint,
+        Float,
+        ImageConstraint,
+        ImagesConstraint,
+        Int,
+        Pattern,
+        Range,
+        Schema,
+        Str,
+        ToolChoiceSupport,
+        ToolSupport,
+        VideoConstraint,
+        VideosConstraint,
+    )
+}
+
+
 __all__ = [
+    "CONSTRAINT_TYPES",
     "AudioConstraint",
     "AudiosConstraint",
     "Bool",
