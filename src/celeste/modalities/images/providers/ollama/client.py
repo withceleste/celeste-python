@@ -38,14 +38,8 @@ class OllamaImagesStream(_OllamaGenerateStream, ImagesStream):
             )
         b64_image = self._parse_chunk_content(event_data)
 
-        if not b64_image:
-            return ImageChunk(
-                content=ImageArtifact(data=b""),
-                metadata={"event_data": event_data},
-            )
-
         return ImageChunk(
-            content=ImageArtifact(data=b64_image),
+            content=ImageArtifact(data=b64_image or b""),
             finish_reason=self._get_chunk_finish_reason(event_data),
             usage=self._get_chunk_usage(event_data),
             metadata={"event_data": event_data},
@@ -54,7 +48,7 @@ class OllamaImagesStream(_OllamaGenerateStream, ImagesStream):
     def _aggregate_content(self, chunks: list[ImageChunk]) -> ImageArtifact:
         """Get final image from chunks."""
         for chunk in reversed(chunks):
-            if chunk.content is not None:
+            if chunk.content.has_content:
                 return chunk.content
         msg = "No image in stream"
         raise ValueError(msg)
