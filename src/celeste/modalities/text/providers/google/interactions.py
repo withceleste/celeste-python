@@ -1,19 +1,26 @@
 """Google text client (Interactions API — default path for API-key auth)."""
 
-from typing import Any
+from typing import Any, Unpack
 
 from celeste.grounding import Grounding
-from celeste.messages import content_to_text, message_parts, request_messages
+from celeste.messages import (
+    content_to_text,
+    message_parts,
+    request_messages,
+    require_part,
+)
 from celeste.parameters import ParameterMapper
 from celeste.providers.google.interactions.client import (
     GoogleInteractionsClient as GoogleInteractionsMixin,
 )
 from celeste.providers.google.interactions.streaming import (
     GoogleInteractionsStream as _GoogleInteractionsStream,
+    final_steps,
     reconstruct_steps,
 )
 from celeste.providers.google.interactions.tools import (
     is_native_replay_step,
+    native_replay_steps,
     tool_calls_from_steps,
 )
 from celeste.providers.google.utils import build_content_part
@@ -31,11 +38,37 @@ from celeste.types import (
     VideoPart,
 )
 
-from ...io import TextChunk, TextInput
+from ...io import TextChunk, TextInput, TextOutput
+from ...parameters import TextParameters
 from ...streaming import TextStream
 from .client import GoogleTextClient
 from .grounding import map_grounding_interactions
 from .parameters import GOOGLE_INTERACTIONS_PARAMETER_MAPPERS
+
+
+def text_from_steps(steps: list[dict[str, Any]]) -> str:
+    """Join visible text across all model outputs."""
+    return "".join(
+        part["text"]
+        for step in steps
+        if step.get("type") == "model_output"
+        for part in step.get("content") or []
+        if part.get("type") == "text" and part.get("text")
+    )
+
+
+def reasoning_from_steps(steps: list[dict[str, Any]]) -> str | None:
+    """Join thought summaries in step order."""
+    return (
+        "\n".join(
+            part["text"]
+            for step in steps
+            if step.get("type") == "thought"
+            for part in step.get("summary") or []
+            if part.get("type") == "text" and part.get("text")
+        )
+        or None
+    )
 
 
 class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
@@ -46,6 +79,7 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
     def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         super().__init__(*args, **kwargs)
         self._step_events = []
+        self._steps: list[dict[str, Any]] = []
 
     def _parse_chunk(self, event: dict[str, Any]) -> TextChunk | None:
         """Retain step lifecycle events that base chunk filtering would drop."""
@@ -71,6 +105,25 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
             )
         return None
 
+    def _parse_output(
+        self, chunks: list[TextChunk], **parameters: Unpack[TextParameters]
+    ) -> TextOutput:
+        """Reconstruct steps once for all output fields."""
+        self._steps = reconstruct_steps(self._step_events)
+        return super()._parse_output(chunks, **parameters)
+
+    def _aggregate_content(self, chunks: list[TextChunk]) -> str:
+        """Use complete output steps when the stream only includes partial deltas."""
+        return text_from_steps(
+            final_steps(self._step_events)
+        ) or super()._aggregate_content(chunks)
+
+    def _aggregate_reasoning(self, chunks: list[TextChunk]) -> str | None:
+        """Prefer complete summaries when available."""
+        return reasoning_from_steps(
+            final_steps(self._step_events)
+        ) or super()._aggregate_reasoning(chunks)
+
     def _aggregate_event_data(self, chunks: list[Any]) -> list[dict[str, Any]]:
         """Include every step event, even those that produced no chunk."""
         return self._step_events
@@ -79,23 +132,19 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> Grounding | None:
         """Aggregate grounding from the reconstructed steps."""
-        return map_grounding_interactions(reconstruct_steps(raw_events))
+        return map_grounding_interactions(self._steps)
 
     def _aggregate_tool_calls(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> list[ToolCall]:
         """Extract tool calls from the reconstructed steps."""
-        return tool_calls_from_steps(reconstruct_steps(raw_events))
+        return tool_calls_from_steps(self._steps)
 
     def _aggregate_signature(
         self, chunks: list, raw_events: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Extract signature-carrying steps from reconstructed steps."""
-        return [
-            step
-            for step in reconstruct_steps(raw_events)
-            if is_native_replay_step(step)
-        ]
+        return native_replay_steps(self._steps)
 
 
 class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
@@ -138,6 +187,7 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
         ):
             if msg.role in {Role.SYSTEM, Role.DEVELOPER}:
                 for part in message_parts(msg.content):
+                    require_part("Google system instructions", part, (TextPart,))
                     if isinstance(part, TextPart):
                         system_texts.append(part.text)
                 continue
@@ -156,8 +206,15 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
                 continue
 
             turn_type = "model_output" if msg.role == Role.ASSISTANT else "user_input"
-            for sig_block in msg.signature or []:
-                turns.append(sig_block)
+            if msg.signature and any(
+                is_native_replay_step(step) for step in msg.signature
+            ):
+                turns.extend(msg.signature)
+                if any(
+                    step.get("type") in {"model_output", "function_call"}
+                    for step in msg.signature
+                ):
+                    continue
             content_parts = content_to_parts(msg.content)
             if content_parts:
                 turns.append({"type": turn_type, "content": content_parts})
@@ -183,35 +240,15 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
         self,
         response_data: dict[str, Any],
     ) -> TextContent:
-        """Parse text across all model_output steps (matches stream concatenation)."""
-        steps = super()._parse_content(response_data)
-        texts = [
-            part.get("text")
-            for step in steps
-            if step.get("type") == "model_output"
-            for part in step.get("content", [])
-            if part.get("type") == "text" and part.get("text") is not None
-        ]
-        return "".join(texts)
+        """Parse text across all model outputs."""
+        return text_from_steps(super()._parse_content(response_data))
 
     def _parse_reasoning(
         self, response_data: dict[str, Any]
     ) -> tuple[str | None, list[dict[str, Any]]]:
         """Parse thought steps and signature-carrying steps from Google response."""
         steps = response_data.get("steps", [])
-        reasoning_parts: list[str] = []
-        signature_blocks: list[dict[str, Any]] = []
-        for step in steps:
-            if not is_native_replay_step(step):
-                continue
-            signature_blocks.append(step)
-            if step.get("type") != "thought":
-                continue
-            for part in step.get("summary", []) or []:
-                if part.get("type") == "text" and part.get("text"):
-                    reasoning_parts.append(part["text"])
-        text = "\n".join(reasoning_parts) if reasoning_parts else None
-        return text, signature_blocks
+        return reasoning_from_steps(steps), native_replay_steps(steps)
 
     def _parse_grounding(self, response_data: dict[str, Any]) -> Grounding | None:
         """Extract Google grounding from google_search steps and text annotations."""

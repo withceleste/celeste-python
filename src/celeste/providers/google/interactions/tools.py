@@ -24,6 +24,17 @@ def is_native_replay_step(step: dict[str, Any]) -> bool:
     )
 
 
+def native_replay_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep text and native actions in their original order for stateless replay."""
+    if not any(is_native_replay_step(step) for step in steps):
+        return []
+    return [
+        step
+        for step in steps
+        if step.get("type") not in {"user_input", "function_result"}
+    ]
+
+
 def tool_calls_from_steps(steps: list[dict[str, Any]]) -> list[ToolCall]:
     """Extract tool calls from a completed or reconstructed steps array."""
     tool_calls: list[ToolCall] = []
@@ -96,5 +107,6 @@ __all__ = [
     "UrlContextMapper",
     "WebSearchMapper",
     "is_native_replay_step",
+    "native_replay_steps",
     "tool_calls_from_steps",
 ]
