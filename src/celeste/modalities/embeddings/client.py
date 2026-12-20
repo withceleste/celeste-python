@@ -71,14 +71,8 @@ class EmbeddingsClient(
         )
 
         # Unwrap single-item results from batch format
-        is_batch = (
-            isinstance(text, list)
-            or isinstance(images, list)
-            or isinstance(videos, list)
-            or isinstance(audio, list)
-        )
         if (
-            not is_batch
+            inputs.batch is None
             and isinstance(output.content, list)
             and output.content
             and isinstance(output.content[0], list)

@@ -320,27 +320,25 @@ def _input_messages_event(inputs: Input) -> dict[str, Any] | None:
     """Build the ``gen_ai.input.messages`` event attributes, or None when capture is off."""
     if not _CAPTURE_CONTENT:
         return None
-    # Modality clients import telemetry during initialization.
-    from celeste.modalities.embeddings.io import EmbeddingsInput
 
-    if isinstance(inputs, EmbeddingsInput):
-        for field in (inputs.text, inputs.images, inputs.videos, inputs.audio):
-            if isinstance(field, list):
-                batch = [
-                    {"role": "user", "parts": _content_to_parts(item)} for item in field
-                ]
-                return {"messages": json.dumps(batch)}
+    batch = getattr(inputs, "batch", None)
+    if batch is not None:
+        batch_messages = [
+            {"role": "user", "parts": _content_to_parts(item)} for item in batch
+        ]
+        return {"messages": json.dumps(batch_messages)}
 
-    fields = dict(inputs)
-    text = fields.get("text")
+    text = getattr(inputs, "text", None)
+    images = getattr(inputs, "images", None)
+    videos = getattr(inputs, "videos", None)
     try:
         input_messages = request_messages(
-            prompt=fields.get("prompt", text),
-            messages=fields.get("messages"),
-            image=fields.get("image") or fields.get("images"),
-            video=fields.get("video") or fields.get("videos"),
-            audio=fields.get("audio"),
-            document=fields.get("document"),
+            prompt=getattr(inputs, "prompt", text),
+            messages=getattr(inputs, "messages", None),
+            image=getattr(inputs, "image", images),
+            video=getattr(inputs, "video", videos),
+            audio=getattr(inputs, "audio", None),
+            document=getattr(inputs, "document", None),
         )
     except ValueError:
         return None
