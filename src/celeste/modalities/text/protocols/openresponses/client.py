@@ -19,7 +19,6 @@ from celeste.protocols.openresponses.streaming import (
     OpenResponsesStream as _OpenResponsesStream,
 )
 from celeste.protocols.openresponses.tools import (
-    parse_annotations,
     parse_content,
     parse_reasoning,
     parse_tool_calls,
@@ -29,12 +28,12 @@ from celeste.types import DocumentPart, ImagePart, Message, Role, TextContent, T
 from celeste.utils import build_data_url
 
 from ...client import TextClient
-from ...grounding import map_url_citation_annotations
 from ...io import (
     TextChunk,
     TextInput,
 )
 from ...streaming import TextStream
+from .grounding import parse_grounding
 from .parameters import OPENRESPONSES_PARAMETER_MAPPERS
 
 
@@ -72,19 +71,6 @@ def _serialize_content(content: Any, role: Role) -> Any:
         elif isinstance(part, DocumentPart):
             items.append(_input_file(part.document))
     return items
-
-
-def parse_grounding(output: list[dict[str, Any]]) -> Grounding | None:
-    """Collect search actions alongside citations in the joined text."""
-    grounding = map_url_citation_annotations(parse_annotations(output)) or Grounding()
-    for item in output:
-        if item.get("type") == "web_search_call":
-            action = item.get("action") or {}
-            queries = action.get("queries") or [action.get("query")]
-            grounding.queries.extend(
-                query for query in queries if isinstance(query, str)
-            )
-    return grounding if grounding.queries or grounding.citations else None
 
 
 def _serialize_messages(
