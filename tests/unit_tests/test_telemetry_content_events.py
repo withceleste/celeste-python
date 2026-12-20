@@ -7,11 +7,15 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
+from pydantic import BaseModel
 
-from celeste import telemetry
+from celeste import Modality, Provider, telemetry
 from celeste.artifacts import ImageArtifact
 from celeste.mime_types import ImageMimeType
+from celeste.modalities.audio.io import AudioInput
+from celeste.modalities.embeddings.io import EmbeddingsInput
 from celeste.modalities.text.io import TextInput, TextOutput, TextUsage
+from celeste.models import Model
 from celeste.tools import ToolCall
 from celeste.types import Message, Role
 from tests.unit_tests._telemetry_helpers import TelemetryStream
@@ -229,3 +233,59 @@ class TestStreamingContentEvents:
         finished = in_memory.get_finished_spans()
         assert len(finished) == 1
         assert "gen_ai.output.messages" not in [e.name for e in finished[0].events]
+
+
+def test_capture_includes_speech_and_embedding_inputs(capture_enabled: None) -> None:
+    speech = telemetry._input_messages_event(AudioInput(text="Blue sky"))
+    assert speech is not None
+    assert json.loads(speech["messages"])[0]["parts"][0]["content"] == "Blue sky"
+    image = ImageArtifact(url="https://example.org/photo")
+    event = telemetry._input_messages_event(EmbeddingsInput(text="cat", images=image))
+    assert event is not None
+    assert json.loads(event["messages"])[0]["parts"] == [
+        {"type": "image", "uri": image.url},
+        {"type": "text", "content": "cat"},
+    ]
+
+
+def test_capture_distinguishes_embedding_batches_from_a_single_turn(
+    capture_enabled: None,
+) -> None:
+    images = [ImageArtifact(url=f"https://example.org/{name}") for name in ("a", "b")]
+    batch = telemetry._input_messages_event(EmbeddingsInput(images=images))
+    turn = telemetry._input_messages_event(TextInput(image=images))
+    assert batch is not None
+    assert turn is not None
+    parts = [{"type": "image", "uri": image.url} for image in images]
+    assert json.loads(batch["messages"]) == [
+        {"role": "user", "parts": [part]} for part in parts
+    ]
+    assert json.loads(turn["messages"]) == [{"role": "user", "parts": parts}]
+
+
+def test_capture_omits_inline_data_and_preserves_structured_json(
+    capture_enabled: None,
+) -> None:
+    class City(BaseModel):
+        name: str
+
+    image = ImageArtifact(url="data:image/png;base64,YWJj")
+    event = telemetry._input_messages_event(TextInput(prompt="Find", image=image))
+    assert event is not None
+    assert json.loads(event["messages"])[0]["parts"][0] == {"type": "image"}
+    result = telemetry._output_messages_event(TextOutput(content=City(name="Lima")))
+    assert result is not None
+    assert json.loads(json.loads(result["messages"])[0]["parts"][0]["content"]) == {
+        "name": "Lima"
+    }
+
+
+def test_provider_without_a_genai_mapping() -> None:
+    attrs = telemetry.request_attributes(
+        model=Model(id="speech", display_name="Speech"),
+        provider=Provider.ELEVENLABS,
+        protocol=None,
+        modality=Modality.AUDIO,
+    )
+    assert attrs["celeste.provider"] == "elevenlabs"
+    assert "gen_ai.provider.name" not in attrs

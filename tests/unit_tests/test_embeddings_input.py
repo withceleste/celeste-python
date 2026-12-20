@@ -20,6 +20,7 @@ def test_text_and_image() -> None:
     inp = EmbeddingsInput(text="a cat", images=img)
     assert inp.text == "a cat"
     assert inp.images is not None
+    assert inp.batch is None
 
 
 def test_no_input_raises() -> None:
@@ -40,7 +41,9 @@ def test_batches_cannot_silently_discard_other_inputs(
     }
     batch = {batch_name: [inputs[batch_name]]}
     if batch_name == other_name:
-        assert getattr(EmbeddingsInput(**batch), batch_name) == batch[batch_name]
+        inp = EmbeddingsInput(**batch)
+        assert getattr(inp, batch_name) == batch[batch_name]
+        assert inp.batch == batch[batch_name]
     else:
         with pytest.raises(ValidationError, match=f"Batch {batch_name}"):
             EmbeddingsInput(**batch, **{other_name: inputs[other_name]})

@@ -1,7 +1,10 @@
 """IO types for embeddings modality."""
 
+from collections.abc import Sequence
+
 from pydantic import Field, model_validator
 
+from celeste.artifacts import Artifact
 from celeste.io import Chunk, FinishReason, Input, Output, Usage
 from celeste.types import AudioContent, EmbeddingsContent, ImageContent, VideoContent
 
@@ -13,6 +16,14 @@ class EmbeddingsInput(Input):
     images: ImageContent | None = None
     videos: VideoContent | None = None
     audio: AudioContent | None = None
+
+    @property
+    def batch(self) -> Sequence[str | Artifact] | None:
+        """Return the inputs that each produce a separate embedding."""
+        for value in (self.text, self.images, self.videos, self.audio):
+            if isinstance(value, list):
+                return value
+        return None
 
     @model_validator(mode="after")
     def _validate_inputs(self) -> "EmbeddingsInput":
