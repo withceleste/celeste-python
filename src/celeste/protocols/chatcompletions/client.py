@@ -95,7 +95,7 @@ class ChatCompletionsClient(APIMixin):
             self._build_url(endpoint, streaming=True),
             headers=headers,
             json_body=request_body,
-            done_marker="[DONE]",
+            end_of_stream_marker="[DONE]",
         )
 
     @staticmethod
