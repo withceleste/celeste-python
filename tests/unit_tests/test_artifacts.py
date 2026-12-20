@@ -194,6 +194,10 @@ def test_artifact_restores_binary_data_and_mime_type() -> None:
     assert restored.mime_type is ImageMimeType.PNG
 
 
+def test_artifact_accepts_wrapped_base64() -> None:
+    assert Artifact.model_validate({"data": "YWJj\r\nZA=="}).data == b"abcd"
+
+
 def test_artifact_rejects_corrupt_base64() -> None:
     with pytest.raises(ValidationError):
         AudioArtifact.model_validate_json('{"data":"YWJj!!!!"}')

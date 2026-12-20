@@ -95,6 +95,19 @@ def test_openai_message_parts_include_image_and_document_blocks() -> None:
     assert content[2]["file_data"].startswith("data:application/pdf;base64,")
 
 
+def test_openai_document_with_blank_path_uses_file_url() -> None:
+    client = OpenAITextClient(
+        model=_model(Provider.OPENAI),
+        provider=Provider.OPENAI,
+        auth=_auth(Provider.OPENAI),
+    )
+    document = DocumentArtifact(url="https://example.com/paper.pdf", path="  ")
+    request = client._init_request(TextInput(document=document))
+    assert request["input"][0]["content"] == [
+        {"type": "input_file", "file_url": document.url}
+    ]
+
+
 def test_chat_completions_message_parts_include_media_blocks() -> None:
     client = MistralTextClient(
         model=_model(Provider.MISTRAL),

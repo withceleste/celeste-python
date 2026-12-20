@@ -70,10 +70,11 @@ class Artifact(BaseModel):
     def decode_base64_data(cls, v: bytes | str | None) -> bytes | None:
         """Decode base64 string to bytes when constructing from JSON."""
         if isinstance(v, str):
-            # Some image responses contain empty, padding-only parts.
-            if not v.strip().strip("="):
+            encoded = "".join(v.split())
+            # Image placeholders can consist entirely of padding.
+            if not encoded.strip("="):
                 return b""
-            return base64.b64decode(v, validate=True)
+            return base64.b64decode(encoded, validate=True)
         return v
 
     @field_serializer("data", when_used="json")
@@ -86,7 +87,11 @@ class Artifact(BaseModel):
     @property
     def has_content(self) -> bool:
         """Check if artifact has any content."""
-        return bool(self.data or (self.path and self.path.strip()) or self.remote_url)
+        return bool(
+            self.data
+            or (self.path and self.path.strip())
+            or (self.url and self.url.strip())
+        )
 
     @property
     def remote_url(self) -> str | None:
