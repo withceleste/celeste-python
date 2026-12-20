@@ -7,6 +7,7 @@ from celeste.artifacts import DocumentArtifact
 from celeste.grounding import Grounding
 from celeste.messages import (
     content_to_text,
+    message_fields,
     message_parts,
     request_messages,
     require_part,
@@ -14,6 +15,7 @@ from celeste.messages import (
 from celeste.parameters import ParameterMapper
 from celeste.protocols.openresponses.client import (
     OpenResponsesClient as OpenResponsesMixin,
+    needs_native_replay,
 )
 from celeste.protocols.openresponses.streaming import (
     OpenResponsesStream as _OpenResponsesStream,
@@ -88,13 +90,11 @@ def _serialize_messages(
                 }
             )
         elif msg.role == Role.ASSISTANT and (msg.tool_calls or msg.signature):
-            sig_blocks = msg.signature
-            if sig_blocks and any(b.get("type") != "reasoning" for b in sig_blocks):
-                # A signature beyond reasoning items is the full original turn.
-                items.extend(sig_blocks)
+            output = msg.signature or []
+            if needs_native_replay(output):
+                items.extend(output)
                 continue
-            if sig_blocks:
-                items.extend(sig_blocks)
+            items.extend(item for item in output if item.get("type") == "reasoning")
             if msg.content:
                 items.append(
                     {
@@ -113,12 +113,7 @@ def _serialize_messages(
                         }
                     )
         else:
-            msg_dict = msg.model_dump(
-                exclude={"content", "tool_calls", "reasoning", "signature"},
-                exclude_none=True,
-                mode="json",
-                serialize_as_any=True,
-            )
+            msg_dict = message_fields(msg)
             msg_dict["content"] = _serialize_content(msg.content, msg.role)
             items.append(msg_dict)
     return items
