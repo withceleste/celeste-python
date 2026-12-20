@@ -9,7 +9,7 @@ from celeste.client import ModalityClient
 from celeste.constraints import ImagesConstraint
 from celeste.core import InputType, Modality
 from celeste.messages import media_types
-from celeste.tools import ToolResult, rehydrate_tools
+from celeste.tools import ToolResult, rehydrate_tool, rehydrate_tools
 from celeste.types import (
     AudioContent,
     DocumentContent,
@@ -99,6 +99,9 @@ class TextClient(
         tools = parameters.get("tools")
         if isinstance(tools, list):
             parameters["tools"] = rehydrate_tools(tools)
+        choice = parameters.get("tool_choice")
+        if isinstance(choice, dict):
+            parameters["tool_choice"] = rehydrate_tool(choice)
         return super()._build_request(
             inputs, extra_body=extra_body, streaming=streaming, **parameters
         )
