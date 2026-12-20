@@ -248,6 +248,21 @@ def test_capture_includes_speech_and_embedding_inputs(capture_enabled: None) -> 
     ]
 
 
+def test_capture_distinguishes_embedding_batches_from_a_single_turn(
+    capture_enabled: None,
+) -> None:
+    images = [ImageArtifact(url=f"https://example.org/{name}") for name in ("a", "b")]
+    batch = telemetry._input_messages_event(EmbeddingsInput(images=images))
+    turn = telemetry._input_messages_event(TextInput(image=images))
+    assert batch is not None
+    assert turn is not None
+    parts = [{"type": "image", "uri": image.url} for image in images]
+    assert json.loads(batch["messages"]) == [
+        {"role": "user", "parts": [part]} for part in parts
+    ]
+    assert json.loads(turn["messages"]) == [{"role": "user", "parts": parts}]
+
+
 def test_capture_omits_inline_data_and_preserves_structured_json(
     capture_enabled: None,
 ) -> None:
