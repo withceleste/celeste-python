@@ -43,7 +43,7 @@ class ElevenLabsTextToSpeechClient(APIMixin):
         # Extract voice_id from request_body (set by VoiceMapper)
         voice_id = request_body.pop("_voice_id", None)
         if voice_id is None:
-            voice_id = parameters.get("voice", config.DEFAULT_VOICE_ID)
+            voice_id = parameters.get("voice") or config.DEFAULT_VOICE_ID
 
         # output_format is a query parameter, not a body field
         output_format = request_body.pop("output_format", None)
@@ -70,6 +70,7 @@ class ElevenLabsTextToSpeechClient(APIMixin):
         self._handle_error_response(response)
         return {
             "audio_bytes": response.content,
+            "output_format": output_format,
             "headers": dict(response.headers),
         }
 
@@ -89,7 +90,7 @@ class ElevenLabsTextToSpeechClient(APIMixin):
         # Extract voice_id from request_body
         voice_id = request_body.pop("_voice_id", None)
         if voice_id is None:
-            voice_id = parameters.get("voice", config.DEFAULT_VOICE_ID)
+            voice_id = parameters.get("voice") or config.DEFAULT_VOICE_ID
 
         # output_format is a query parameter, not a body field
         output_format = request_body.pop("output_format", None)
@@ -112,6 +113,7 @@ class ElevenLabsTextToSpeechClient(APIMixin):
             url,
             headers=headers,
             json_body=request_body,
+            output_format=output_format,
         )
 
     async def _stream_binary_audio(
@@ -119,6 +121,7 @@ class ElevenLabsTextToSpeechClient(APIMixin):
         url: str,
         headers: dict[str, str],
         json_body: dict[str, Any],
+        output_format: str | None,
     ) -> AsyncGenerator[dict[str, Any], None]:
         """Stream binary audio data and yield as dict events.
 
@@ -144,7 +147,7 @@ class ElevenLabsTextToSpeechClient(APIMixin):
 
             async for chunk in response.aiter_bytes():
                 if chunk:
-                    yield {"data": chunk}
+                    yield {"data": chunk, "output_format": output_format}
 
     def _parse_finish_reason(self, response_data: dict[str, Any]) -> FinishReason:
         """ElevenLabs TTS doesn't provide finish reasons."""
