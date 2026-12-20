@@ -9,13 +9,19 @@ from celeste.tools import _parse_tool_arguments
 from .client import GoogleInteractionsClient
 
 
+def final_steps(raw_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the complete steps supplied by the terminal event, when present."""
+    if not raw_events or raw_events[-1].get("event_type") != "interaction.completed":
+        return []
+    interaction = raw_events[-1].get("interaction") or {}
+    steps = interaction.get("steps")
+    return steps if isinstance(steps, list) else []
+
+
 def reconstruct_steps(raw_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Rebuild completed steps from step.start/step.delta/step.stop events."""
-    if raw_events and raw_events[-1].get("event_type") == "interaction.completed":
-        interaction = raw_events[-1].get("interaction") or {}
-        final = interaction.get("steps")
-        if isinstance(final, list) and final:
-            return final
+    if final := final_steps(raw_events):
+        return final
 
     pending: dict[int, dict[str, Any]] = {}
     steps: dict[int, dict[str, Any]] = {}
@@ -51,7 +57,8 @@ def reconstruct_steps(raw_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 summary = step.setdefault("summary", [])
                 if not summary:
                     summary.append({"type": "text", "text": ""})
-                summary[0]["text"] += (delta.get("content") or {}).get("text") or ""
+                text = (delta.get("content") or {}).get("text") or ""
+                summary[0]["text"] = summary[0].get("text", "") + text
             elif delta_type == "thought_signature":
                 step["signature"] = step.get("signature", "") + (
                     delta.get("signature") or ""
@@ -169,4 +176,4 @@ class GoogleInteractionsStream:
         return super()._build_stream_metadata(filtered)  # type: ignore[misc]
 
 
-__all__ = ["GoogleInteractionsStream", "reconstruct_steps"]
+__all__ = ["GoogleInteractionsStream", "final_steps", "reconstruct_steps"]

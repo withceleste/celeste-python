@@ -280,6 +280,53 @@ def test_reconstruction_is_repeatable_and_uses_index_order() -> None:
         assert answer["content"][0]["text"] == "OK"
 
 
+@pytest.mark.parametrize("partial", ["", "Pa"])
+async def test_terminal_steps_complete_partial_text_and_reasoning(partial: str) -> None:
+    steps = [
+        {"type": "thought", "summary": [{"type": "text", "text": "Plan"}]},
+        {"type": "model_output", "content": [{"type": "text", "text": "Paris"}]},
+    ]
+    final = {"status": "completed", "steps": steps}
+    events: list[dict[str, Any]] = []
+    if partial:
+        events.append(
+            {
+                "event_type": "step.delta",
+                "index": 1,
+                "delta": {"type": "text", "text": partial},
+            }
+        )
+    events.append({"event_type": "interaction.completed", "interaction": final})
+    stream = GoogleInteractionsTextStream(async_iter(events))
+    async for _ in stream:
+        pass
+    assert stream.output.content == "Paris"
+    assert stream.output.reasoning == "Plan"
+    assert stream.output.signature == steps
+
+
+async def test_partial_last_step_keeps_visible_text_deltas() -> None:
+    events = [
+        {"event_type": "step.start", "index": 0, "step": {"type": "model_output"}},
+        {
+            "event_type": "step.delta",
+            "index": 0,
+            "delta": {"type": "text", "text": "Pa"},
+        },
+        {"event_type": "step.stop", "index": 0},
+        {"event_type": "step.start", "index": 1, "step": {"type": "model_output"}},
+        {
+            "event_type": "step.delta",
+            "index": 1,
+            "delta": {"type": "text", "text": "ris"},
+        },
+    ]
+    stream = GoogleInteractionsTextStream(async_iter(events))
+    async for _ in stream:
+        pass
+    assert stream.output.content == "Paris"
+
+
 async def test_terminal_interaction_retains_tool_calls_without_deltas() -> None:
     call = {"type": "function_call", "name": "lookup", "id": "a", "arguments": {}}
     final = {"status": "requires_action", "steps": [call]}

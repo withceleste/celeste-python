@@ -1,6 +1,6 @@
 """Google text client (Interactions API — default path for API-key auth)."""
 
-from typing import Any
+from typing import Any, Unpack
 
 from celeste.grounding import Grounding
 from celeste.messages import (
@@ -15,6 +15,7 @@ from celeste.providers.google.interactions.client import (
 )
 from celeste.providers.google.interactions.streaming import (
     GoogleInteractionsStream as _GoogleInteractionsStream,
+    final_steps,
     reconstruct_steps,
 )
 from celeste.providers.google.interactions.tools import (
@@ -37,11 +38,37 @@ from celeste.types import (
     VideoPart,
 )
 
-from ...io import TextChunk, TextInput
+from ...io import TextChunk, TextInput, TextOutput
+from ...parameters import TextParameters
 from ...streaming import TextStream
 from .client import GoogleTextClient
 from .grounding import map_grounding_interactions
 from .parameters import GOOGLE_INTERACTIONS_PARAMETER_MAPPERS
+
+
+def text_from_steps(steps: list[dict[str, Any]]) -> str:
+    """Join visible text across all model outputs."""
+    return "".join(
+        part["text"]
+        for step in steps
+        if step.get("type") == "model_output"
+        for part in step.get("content") or []
+        if part.get("type") == "text" and part.get("text")
+    )
+
+
+def reasoning_from_steps(steps: list[dict[str, Any]]) -> str | None:
+    """Join thought summaries in step order."""
+    return (
+        "\n".join(
+            part["text"]
+            for step in steps
+            if step.get("type") == "thought"
+            for part in step.get("summary") or []
+            if part.get("type") == "text" and part.get("text")
+        )
+        or None
+    )
 
 
 class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
@@ -78,9 +105,27 @@ class GoogleInteractionsTextStream(_GoogleInteractionsStream, TextStream):
             )
         return None
 
+    def _parse_output(
+        self, chunks: list[TextChunk], **parameters: Unpack[TextParameters]
+    ) -> TextOutput:
+        """Reconstruct steps once for all output fields."""
+        self._steps = reconstruct_steps(self._step_events)
+        return super()._parse_output(chunks, **parameters)
+
+    def _aggregate_content(self, chunks: list[TextChunk]) -> str:
+        """Use complete output steps when the stream only includes partial deltas."""
+        return text_from_steps(
+            final_steps(self._step_events)
+        ) or super()._aggregate_content(chunks)
+
+    def _aggregate_reasoning(self, chunks: list[TextChunk]) -> str | None:
+        """Prefer complete summaries when available."""
+        return reasoning_from_steps(
+            final_steps(self._step_events)
+        ) or super()._aggregate_reasoning(chunks)
+
     def _aggregate_event_data(self, chunks: list[Any]) -> list[dict[str, Any]]:
         """Include every step event, even those that produced no chunk."""
-        self._steps = reconstruct_steps(self._step_events)
         return self._step_events
 
     def _aggregate_grounding(
@@ -195,31 +240,15 @@ class GoogleInteractionsTextClient(GoogleInteractionsMixin, GoogleTextClient):
         self,
         response_data: dict[str, Any],
     ) -> TextContent:
-        """Parse text across all model_output steps (matches stream concatenation)."""
-        steps = super()._parse_content(response_data)
-        texts = [
-            part.get("text")
-            for step in steps
-            if step.get("type") == "model_output"
-            for part in step.get("content", [])
-            if part.get("type") == "text" and part.get("text") is not None
-        ]
-        return "".join(texts)
+        """Parse text across all model outputs."""
+        return text_from_steps(super()._parse_content(response_data))
 
     def _parse_reasoning(
         self, response_data: dict[str, Any]
     ) -> tuple[str | None, list[dict[str, Any]]]:
         """Parse thought steps and signature-carrying steps from Google response."""
         steps = response_data.get("steps", [])
-        reasoning_parts: list[str] = []
-        for step in steps:
-            if step.get("type") != "thought":
-                continue
-            for part in step.get("summary", []) or []:
-                if part.get("type") == "text" and part.get("text"):
-                    reasoning_parts.append(part["text"])
-        text = "\n".join(reasoning_parts) if reasoning_parts else None
-        return text, native_replay_steps(steps)
+        return reasoning_from_steps(steps), native_replay_steps(steps)
 
     def _parse_grounding(self, response_data: dict[str, Any]) -> Grounding | None:
         """Extract Google grounding from google_search steps and text annotations."""
