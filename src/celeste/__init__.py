@@ -40,7 +40,7 @@ from celeste.modalities.text.protocols.openresponses import OpenResponsesTextCli
 from celeste.modalities.text.providers import PROVIDERS as _text_providers
 from celeste.modalities.videos.models import MODELS as _videos_models
 from celeste.modalities.videos.providers import PROVIDERS as _videos_providers
-from celeste.models import Model, get_model, list_models, register_models
+from celeste.models import Model, _models, get_model, list_models, register_models
 from celeste.tools import (
     CodeExecution,
     Tool,
@@ -81,18 +81,18 @@ _CLIENT_MAP: dict[
     (Modality.TEXT, Protocol.CHATCOMPLETIONS): ChatCompletionsTextClient,
 }
 
-register_models(
-    [
-        *_text_models,
-        *_images_models,
-        *_videos_models,
-        *_audio_models,
-        *_embeddings_models,
-        *_segmentation_models,
-        *_live_models,
-        *_decision_models,
-    ]
-)
+for _model in [
+    *_text_models,
+    *_images_models,
+    *_videos_models,
+    *_audio_models,
+    *_embeddings_models,
+    *_segmentation_models,
+    *_live_models,
+    *_decision_models,
+]:
+    assert _model.provider is not None
+    _models[(_model.id, _model.provider)] = _model
 
 
 def _resolve_model(

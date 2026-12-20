@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+from pydantic import create_model
 
 import celeste.models as models_module
 from celeste import Modality, Model, Operation, Provider
@@ -133,6 +134,17 @@ def test_model_json_restores_validators_and_tools() -> None:
     assert restored == original
     with pytest.raises(ConstraintViolationError):
         restored.parameter_constraints["temperature"](2)
+
+
+def test_custom_constraints_with_the_same_name_are_scoped_to_the_model() -> None:
+    numeric = create_model("Limit", __base__=Range)
+    text = create_model("Limit", __base__=Str)
+    first, second = model("first"), model("second")
+    first.parameter_constraints = {"value": numeric(min=0, max=1)}
+    second.parameter_constraints = {"value": text()}
+    register_models([first, second])
+    for original in (first, second):
+        assert Model.model_validate_json(original.model_dump_json()) == original
 
 
 def test_model_rejects_unknown_constraint_tags() -> None:
