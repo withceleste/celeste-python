@@ -390,3 +390,53 @@ class TestBindFirstPullToSpan:
         with pytest.raises(asyncio.CancelledError):
             await consumer
         await asyncio.sleep(0)
+
+
+async def test_overlapping_read_does_not_finalize_active_span(
+    exporter: tuple[InMemorySpanExporter, TracerProvider],
+) -> None:
+    in_memory, provider = exporter
+    started, resume = asyncio.Event(), asyncio.Event()
+
+    async def events() -> AsyncIterator[dict[str, Any]]:
+        started.set()
+        await resume.wait()
+        yield {"delta": "Hello"}
+
+    stream = telemetry.trace_stream(
+        TelemetryStream(events()), start_test_span(provider)
+    )
+    async with stream:
+        first = asyncio.create_task(anext(stream))
+        await started.wait()
+        with pytest.raises(RuntimeError, match="pending"):
+            await anext(stream)
+        assert not in_memory.get_finished_spans()
+        resume.set()
+        assert (await first).content == "Hello"
+        with pytest.raises(StopAsyncIteration):
+            await anext(stream)
+    assert stream.output.content == "Hello"
+    assert len(in_memory.get_finished_spans()) == 1
+
+
+def test_second_iterator_preserves_context_cleanup(
+    exporter: tuple[InMemorySpanExporter, TracerProvider],
+) -> None:
+    closed = False
+
+    async def events() -> AsyncIterator[dict[str, Any]]:
+        nonlocal closed
+        try:
+            yield {"delta": "Hello"}
+        finally:
+            closed = True
+
+    stream = telemetry.trace_stream(
+        TelemetryStream(events()), start_test_span(exporter[1])
+    )
+    with stream:
+        reader = iter(stream)
+        assert next(reader).content == "Hello"
+        assert iter(stream) is reader
+    assert closed

@@ -125,6 +125,14 @@ class StreamingNotSupportedError(StreamingError):
         super().__init__(f"Streaming not supported for model '{model_id}'")
 
 
+class StreamReadPendingError(StreamingError, RuntimeError):
+    """Raised when two consumers request a chunk from the same stream."""
+
+    def __init__(self) -> None:
+        """Describe the overlapping read."""
+        super().__init__("Stream already has a pending next chunk")
+
+
 class StreamNotExhaustedError(StreamingError):
     """Raised when accessing stream output before consuming all chunks."""
 
@@ -241,6 +249,7 @@ __all__ = [
     "StreamEmptyError",
     "StreamEventError",
     "StreamNotExhaustedError",
+    "StreamReadPendingError",
     "StreamingNotSupportedError",
     "UnsupportedParameterError",
     "UnsupportedParameterWarning",
