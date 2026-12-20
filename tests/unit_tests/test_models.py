@@ -56,11 +56,13 @@ def test_reregistration_merges_contracts_and_rejects_rename() -> None:
     register_models(original)
 
     extension = model("shared", modality=Modality.IMAGES, operation=Operation.EDIT)
+    extension.streaming = True
     extension.parameter_constraints = {"seed": Str()}
     register_models(extension, modality=Modality.EMBEDDINGS, operation=Operation.EMBED)
 
     registered = get_model("shared", Provider.OPENAI)
     assert registered is not None
+    assert registered.streaming
     assert registered.operations == {
         Modality.TEXT: {Operation.GENERATE},
         Modality.IMAGES: {Operation.EDIT},

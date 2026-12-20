@@ -6,7 +6,7 @@ from asgiref.sync import async_to_sync
 
 from celeste.artifacts import VideoArtifact
 from celeste.client import ModalityClient
-from celeste.core import Modality
+from celeste.core import Modality, Operation
 from celeste.types import VideoContent
 
 from .io import VideoChunk, VideoFinishReason, VideoInput, VideoOutput, VideoUsage
@@ -58,7 +58,9 @@ class VideosClient(
         **parameters: Unpack[VideoParameters],
     ) -> VideoOutput:
         """Edit a video with text instructions."""
-        if self._edit_endpoint is None:
+        if self._edit_endpoint is None or not self.model.supports(
+            self.modality, Operation.EDIT
+        ):
             msg = f"Model {self.model.id} does not support video editing"
             raise NotImplementedError(msg)
         inputs = VideoInput(prompt=prompt, video=video)
