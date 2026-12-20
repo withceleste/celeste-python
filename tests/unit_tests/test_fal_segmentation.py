@@ -30,6 +30,19 @@ def _client() -> FalSegmentationClient:
     )
 
 
+@pytest.mark.parametrize(
+    ("parameter", "prompt"),
+    [
+        ("point_prompts", {"x": 2, "y": 3}),
+        ("point_prompts", {"x": 2, "y": 3, "label": 2}),
+        ("box_prompts", {"x": 2, "y": 3, "label": 1}),
+    ],
+)
+def test_visual_prompt_schema(parameter: str, prompt: dict[str, int]) -> None:
+    with pytest.raises(ConstraintViolationError):
+        MODELS[0].parameter_constraints[parameter]([prompt])
+
+
 @pytest.mark.parametrize("model", MODELS, ids=lambda model: model.id)
 def test_visual_prompt_catalog_and_mask_count(model: Model) -> None:
     assert {"point_prompts", "box_prompts"} <= model.supported_parameters
