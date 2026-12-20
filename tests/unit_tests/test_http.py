@@ -422,25 +422,35 @@ async def test_xai_image_references_select_edits() -> None:
         )
 
 
-@pytest.mark.parametrize("immediate", [False, True])
+@pytest.mark.parametrize(
+    "responses",
+    [
+        [httpx.Response(200, json={"url": "https://example.org/video.mp4"})],
+        [httpx.Response(200, json={"video": {"url": "https://example.org/video.mp4"}})],
+        [
+            httpx.Response(200, json={"request_id": "job"}),
+            httpx.Response(202),
+            httpx.Response(202, json={"status": "pending"}),
+            httpx.Response(200, json={"status": "pending"}),
+            httpx.Response(
+                200,
+                json={
+                    "status": "done",
+                    "video": {"url": "https://example.org/video.mp4"},
+                },
+            ),
+        ],
+    ],
+)
 async def test_xai_waits_for_a_video_result(
-    monkeypatch: pytest.MonkeyPatch, immediate: bool
+    monkeypatch: pytest.MonkeyPatch, responses: list[httpx.Response]
 ) -> None:
     monkeypatch.setattr(config, "POLL_INTERVAL", 0)
-    video = {"url": "https://example.org/video.mp4"}
-    responses = iter(
-        [video]
-        if immediate
-        else [
-            {"request_id": "job"},
-            {"status": "pending"},
-            {"status": "done", "video": video},
-        ]
-    )
+    pending = iter(responses)
     client = create_client(Modality.VIDEOS, model="grok-imagine-video", auth=NoAuth())
-    async with _mock_http(lambda _: httpx.Response(200, json=next(responses))):
+    async with _mock_http(lambda _: next(pending)):
         result = await client.generate("sunset")
-    assert result.content.url == video["url"]
+    assert result.content.url == "https://example.org/video.mp4"
 
 
 async def test_xai_surfaces_failed_video_status(

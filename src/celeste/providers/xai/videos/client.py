@@ -67,7 +67,8 @@ class XAIVideosClient(APIMixin):
 
         request_id = video_obj.get("request_id")
         if not request_id:
-            # Response already has URL (e.g., cached result)
+            if "video" in video_obj:
+                return video_obj
             if "url" in video_obj:
                 return {"video": video_obj}
             msg = "No request_id in video generation response"
