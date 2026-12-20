@@ -22,6 +22,7 @@ from celeste.mime_types import (
     ImageMimeType,
     VideoMimeType,
 )
+from celeste.providers.google.utils import build_content_part, build_media_part
 from celeste.utils import build_data_url
 
 from ._http_helpers import _mock_http
@@ -184,3 +185,33 @@ async def test_bfl_download_supplies_bytes_for_topaz_upscale() -> None:
         )
         assert isinstance(result.content, ImageArtifact)
         assert result.content.url == "https://cdn.test/upscaled"
+
+
+def test_artifact_restores_binary_data_and_mime_type() -> None:
+    original = Artifact(data=b"\xff\x00", mime_type=ImageMimeType.PNG)
+    restored = Artifact.model_validate_json(original.model_dump_json())
+    assert restored.data == original.data
+    assert restored.mime_type is ImageMimeType.PNG
+
+
+def test_artifact_accepts_wrapped_base64() -> None:
+    assert Artifact.model_validate({"data": "YWJj\r\nZA=="}).data == b"abcd"
+
+
+def test_artifact_rejects_corrupt_base64() -> None:
+    with pytest.raises(ValidationError):
+        AudioArtifact.model_validate_json('{"data":"YWJj!!!!"}')
+
+
+def test_blank_path_leaves_remote_url_usable() -> None:
+    image = ImageArtifact(url="https://example.com/image.png", path="  ")
+    assert build_data_url(image) == image.url
+
+
+def test_local_image_takes_precedence_over_remote_url() -> None:
+    image = ImageArtifact(
+        data=b"abc", mime_type=ImageMimeType.PNG, url="https://example.org/stale.png"
+    )
+    assert build_data_url(image) == "data:image/png;base64,YWJj"
+    assert build_media_part(image)["inline_data"]["data"] == "YWJj"
+    assert build_content_part(image, "image")["data"] == "YWJj"

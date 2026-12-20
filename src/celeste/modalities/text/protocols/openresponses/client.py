@@ -39,8 +39,8 @@ from .parameters import OPENRESPONSES_PARAMETER_MAPPERS
 
 
 def _input_file(document: DocumentArtifact) -> dict[str, Any]:
-    if document.url and not document.data and not document.path:
-        return {"type": "input_file", "file_url": document.url}
+    if url := document.remote_url:
+        return {"type": "input_file", "file_url": url}
     return {
         "type": "input_file",
         "filename": document.path.rsplit("/", 1)[-1] if document.path else "document",

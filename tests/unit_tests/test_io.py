@@ -17,14 +17,14 @@ from celeste.constraints import (
     VideosConstraint,
 )
 from celeste.core import InputType
-from celeste.io import _extract_input_type, get_constraint_input_type
+from celeste.io import Output, _extract_input_type, get_constraint_input_type
 from celeste.modalities.audio import AudioChunk
 from celeste.modalities.live import LiveChunk
 
 
-@pytest.mark.parametrize("chunk_type", [AudioChunk, LiveChunk])
+@pytest.mark.parametrize("chunk_type", [AudioChunk, LiveChunk, Output[bytes]])
 def test_audio_bytes_survive_json_round_trip(
-    chunk_type: type[AudioChunk] | type[LiveChunk],
+    chunk_type: type[AudioChunk] | type[LiveChunk] | type[Output[bytes]],
 ) -> None:
     audio = b"\xff\xfb\x90\x64"
     chunk = chunk_type(content=audio)

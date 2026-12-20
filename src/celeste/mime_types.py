@@ -63,8 +63,18 @@ class DocumentMimeType(MimeType):
     MD = "text/markdown"
 
 
+type ArtifactMimeType = (
+    ApplicationMimeType
+    | ImageMimeType
+    | VideoMimeType
+    | AudioMimeType
+    | DocumentMimeType
+)
+
+
 __all__ = [
     "ApplicationMimeType",
+    "ArtifactMimeType",
     "AudioMimeType",
     "DocumentMimeType",
     "ImageMimeType",
