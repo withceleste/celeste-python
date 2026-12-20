@@ -275,10 +275,9 @@ class MediaContentMapper[Content](ParameterMapper[Content]):
             and isinstance(current_input[0], dict)
             and isinstance(current_input[0].get("content"), list)
         ):
-            current_input[0]["content"] = [
-                *image_parts,
-                *current_input[0]["content"],
-            ]
+            content = current_input[0]["content"]
+            index = 1 if content and content[0].get("type") == "image" else 0
+            content[index:index] = image_parts
         elif isinstance(current_input, list):
             request["input"] = [
                 {"type": "user_input", "content": [*image_parts, *current_input]}
@@ -368,9 +367,13 @@ class FirstFrameMapper(ParameterMapper[VideoContent]):
         if validated_value is None:
             return request
 
+        config = _video_config(request)
+        if config.get("task") == "edit":
+            msg = "first_frame cannot be combined with a source video"
+            raise ValidationError(msg)
         parts = _flat_input_parts(request)
         request["input"] = [build_content_part(validated_value, "image"), *parts]
-        _video_config(request)["task"] = "image_to_video"
+        config["task"] = "image_to_video"
         return request
 
 

@@ -5,6 +5,7 @@ import pytest
 from celeste import Model, create_client
 from celeste.artifacts import ImageArtifact, VideoArtifact
 from celeste.core import Modality, Operation, Provider
+from celeste.exceptions import ValidationError
 from celeste.mime_types import ImageMimeType, VideoMimeType
 from celeste.modalities.videos.io import VideoInput
 from celeste.modalities.videos.providers.google import GoogleVideosClient
@@ -101,6 +102,14 @@ def test_interactions_init_request_edit_sends_video_part_and_task() -> None:
     ]
     assert request["generation_config"] == {"video_config": {"task": "edit"}}
     assert request["response_format"] == {"type": "video"}
+
+
+def test_first_frame_cannot_replace_video_edit() -> None:
+    video = VideoArtifact(data=b"vid", mime_type=VideoMimeType.MP4)
+    with pytest.raises(ValidationError, match="first_frame"):
+        _client()._build_request(
+            VideoInput(prompt="edit", video=video), first_frame=IMAGE
+        )
 
 
 def test_interactions_build_request_first_and_last_frame() -> None:
