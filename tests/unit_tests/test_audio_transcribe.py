@@ -156,3 +156,28 @@ def test_openai_build_metadata_promotes_duration_usage() -> None:
     assert metadata["language"] == "en"
     assert metadata["duration"] == 2.5
     assert "text" not in metadata["raw_response"]
+
+
+@pytest.mark.parametrize("output_format", ["text", "verbose_json", "srt", "vtt"])
+def test_openai_transcription_format_is_not_an_audio_codec(output_format: str) -> None:
+    audio = AudioArtifact(data=b"audio", mime_type=AudioMimeType.WAV)
+    body = _client(Provider.OPENAI)._build_request(
+        AudioInput(audio=audio), output_format=output_format
+    )
+    assert body["response_format"] == output_format
+
+
+def test_mistral_retains_requested_and_served_model() -> None:
+    metadata = _client(Provider.MISTRAL)._build_metadata(
+        {"model": "voxtral-mini-2602", "language": "en"}
+    )
+    assert metadata["model"] == "voxtral-mini-latest"
+    assert metadata["response_model"] == "voxtral-mini-2602"
+    assert metadata["language"] == "en"
+
+
+async def test_whisper_rejects_declared_raw_pcm() -> None:
+    client = create_client(Modality.AUDIO, model="whisper-1", auth=NoAuth())
+    audio = AudioArtifact(data=b"audio", mime_type=AudioMimeType.PCM)
+    with pytest.raises(ConstraintViolationError):
+        await client.transcribe(audio)

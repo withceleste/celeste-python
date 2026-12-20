@@ -121,9 +121,11 @@ class OpenAIAudioClient(APIMixin):
         ext = _MIME_TO_EXT.get(mime, "wav") if mime is not None else "wav"
 
         files = {"file": (f"audio.{ext}", audio_bytes, mime_str)}
-        data: dict[str, str] = {"model": str(request_body.pop("model"))}
+        data: dict[str, str | list[str]] = {"model": str(request_body.pop("model"))}
         for key, value in request_body.items():
-            if value is not None:
+            if isinstance(value, list):
+                data[key] = [str(item) for item in value]
+            elif value is not None:
                 data[key] = str(value)
 
         response = await self.http_client.post_multipart(
@@ -133,6 +135,8 @@ class OpenAIAudioClient(APIMixin):
             data=data,
         )
         self._handle_error_response(response)
+        if request_body.get("response_format") in {"text", "srt", "vtt"}:
+            return {"text": response.text}
         result: dict[str, Any] = response.json()
         return result
 

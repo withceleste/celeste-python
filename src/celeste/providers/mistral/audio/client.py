@@ -105,11 +105,10 @@ class MistralAudioClient(APIMixin):
         return str(text)
 
     def _build_metadata(self, response_data: dict[str, Any]) -> dict[str, Any]:
-        """Keep language, model, and audio duration in metadata when present."""
+        """Keep language and audio duration in metadata when present."""
         metadata = super()._build_metadata(response_data)
-        for key in ("language", "model"):
-            if key in response_data:
-                metadata[key] = response_data[key]
+        if "language" in response_data:
+            metadata["language"] = response_data["language"]
         usage = response_data.get("usage")
         if isinstance(usage, dict) and "prompt_audio_seconds" in usage:
             metadata["duration"] = usage["prompt_audio_seconds"]

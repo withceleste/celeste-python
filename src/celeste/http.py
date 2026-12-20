@@ -3,7 +3,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import aclosing
 from typing import Any
 
@@ -131,7 +131,7 @@ class HTTPClient:
         url: str,
         headers: dict[str, str],
         files: dict[str, tuple[str, bytes, str]],
-        data: dict[str, str],
+        data: Mapping[str, str | list[str]],
         timeout: float = DEFAULT_TIMEOUT,
     ) -> httpx.Response:
         """Make POST request with multipart/form-data.
@@ -140,7 +140,7 @@ class HTTPClient:
             url: Full URL to POST to.
             headers: HTTP headers including authentication.
             files: File fields as dict mapping field_name -> (filename, content_bytes, mime_type).
-            data: Form data fields as dict mapping field_name -> string value.
+            data: Form data fields as dict mapping field_name -> string or repeated values.
             timeout: Request timeout in seconds.
 
         Returns:
