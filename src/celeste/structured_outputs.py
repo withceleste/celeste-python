@@ -59,10 +59,11 @@ def apply_validation_aliases(value: object, data: JsonValue) -> JsonValue:
         ]
     if not isinstance(data, dict):
         return data
-    if isinstance(value, dict):
+    if isinstance(value, dict) and len(value) == len(data):
+        # JSON stringifies map keys while preserving insertion order.
         return {
-            key: apply_validation_aliases(value.get(key), raw)
-            for key, raw in data.items()
+            key: apply_validation_aliases(item, raw)
+            for (key, raw), item in zip(data.items(), value.values(), strict=True)
         }
     if not isinstance(value, BaseModel):
         return data

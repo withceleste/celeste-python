@@ -161,6 +161,18 @@ def test_replay_uses_validation_names_for_nested_arguments() -> None:
     assert answer.message.content == '{"cityName":"Paris"}'
 
 
+def test_tool_replay_preserves_aliases_inside_integer_keyed_maps() -> None:
+    class City(BaseModel):
+        name: str = Field(alias="cityName")
+
+    class Route(BaseModel):
+        stops: dict[int, City]
+
+    arguments = {"stops": {"1": {"cityName": "Paris"}}}
+    call = ToolCall(id="a", name="analyze_image", arguments=arguments)
+    assert validate_tool_calls([call], [_tool(Route)]) == [call]
+
+
 def test_replay_uses_validation_names_below_a_root_model() -> None:
     class City(BaseModel):
         name: str = Field(alias="cityName")
