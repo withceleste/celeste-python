@@ -439,3 +439,31 @@ async def test_vertex_auth_resolved_before_model_resource() -> None:
         ws.url  # type: ignore[attr-defined]
         == "wss://us-central1-aiplatform.googleapis.com/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent"
     )
+
+
+async def test_sync_exit_before_the_first_read_ends_the_session() -> None:
+    with client().connect() as session:
+        pass
+    with pytest.raises(RuntimeError, match="ended"):
+        await session.send("Hello")
+
+
+async def test_live_write_failure_unblocks_the_reader() -> None:
+    def fail_after_setup(event: dict[str, Any]) -> list[dict[str, Any]]:
+        if "setup" in event:
+            return [{"setupComplete": {}}]
+        raise OSError("write failed")
+
+    class BrokenSocket(WebSocket):
+        async def close(self) -> None:
+            await super().close()
+            raise OSError("close failed")
+
+    ws = BrokenSocket(fail_after_setup)
+    with transport(ws), pytest.raises(OSError, match="write failed") as error:
+        async with asyncio.timeout(2), client().connect() as stream:
+            await stream.send("Hello")
+            async for _ in stream:
+                pass
+    assert ws.closed
+    assert error.value.__notes__ == ["WebSocket close also failed: close failed"]

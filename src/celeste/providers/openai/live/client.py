@@ -7,11 +7,11 @@ from collections.abc import AsyncGenerator
 from typing import Any, ClassVar
 
 from websockets.asyncio.client import ClientConnection, connect as ws_connect
-from websockets.exceptions import ConnectionClosed
 
 from celeste.client import APIMixin
 from celeste.core import UsageField
 from celeste.exceptions import StreamEventError
+from celeste.utils.websocket import websocket_sender
 
 from . import config
 
@@ -88,11 +88,9 @@ class OpenAILiveClient(APIMixin):
                 raise ValueError(msg)
             handoff: dict[str, Any] = {"outbound": None}
             yield handoff
-            ended = asyncio.Event()
-            sender = asyncio.create_task(
-                self._send_frames(ws, handoff["outbound"], ended)
-            )
-            try:
+            async with websocket_sender(
+                ws, handoff["outbound"], close_session=self._close_session
+            ):
                 yield ack
                 async for message in ws:
                     event = json.loads(message)
@@ -101,26 +99,12 @@ class OpenAILiveClient(APIMixin):
                     yield event
                     if event.get("type") == "session.closed":
                         return
-            except ConnectionClosed:
-                if not ended.is_set():
-                    raise
-            finally:
-                sender.cancel()
-                await asyncio.gather(sender, return_exceptions=True)
 
     @staticmethod
-    async def _send_frames(
-        ws: ClientConnection,
-        outbound: asyncio.Queue[str | None],
-        ended: asyncio.Event,
-    ) -> None:
-        """Write queued events in order; the end marker requests session.close."""
-        while (frame := await outbound.get()) is not None:
-            await ws.send(frame)
-        ended.set()
+    async def _close_session(ws: ClientConnection) -> None:
+        """Allow the server to acknowledge session.close before closing the socket."""
         await ws.send(json.dumps({"type": "session.close"}))
         await asyncio.sleep(config.CLOSE_TIMEOUT)
-        await ws.close()
 
     async def _make_request(
         self,
