@@ -370,6 +370,7 @@ SCALAR_PARAMETER_CASES = [
     (GROQ, T.THINKING_LEVEL, "default", ("reasoning_effort",), "default"),
     (MISTRAL, T.SEED, 7, ("random_seed",), 7),
     (MISTRAL, T.SEED, 0, ("random_seed",), 0),
+    (CHAT, T.PROMPT_CACHE_KEY, "thread-1", ("prompt_cache_key",), "thread-1"),
     (OPEN, T.PROMPT_CACHE_KEY, "thread-1", ("prompt_cache_key",), "thread-1"),
     (TEXT_XAI, T.PROMPT_CACHE_KEY, "thread-1", ("prompt_cache_key",), "thread-1"),
     (META, T.PROMPT_CACHE_KEY, "thread-1", ("prompt_cache_key",), "thread-1"),
