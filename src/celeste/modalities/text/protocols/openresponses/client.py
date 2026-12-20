@@ -15,6 +15,7 @@ from celeste.messages import (
 from celeste.parameters import ParameterMapper
 from celeste.protocols.openresponses.client import (
     OpenResponsesClient as OpenResponsesMixin,
+    needs_native_replay,
 )
 from celeste.protocols.openresponses.streaming import (
     OpenResponsesStream as _OpenResponsesStream,
@@ -90,13 +91,7 @@ def _serialize_messages(
             )
         elif msg.role == Role.ASSISTANT and (msg.tool_calls or msg.signature):
             output = msg.signature or []
-            if any(
-                item.get("type") == "message"
-                or (item.get("type") == "function_call" and "call_id" in item)
-                or ((item.get("type") or "").endswith("_call") and "status" in item)
-                or (item.get("type") == "compaction" and "encrypted_content" in item)
-                for item in output
-            ):
+            if needs_native_replay(output):
                 items.extend(output)
                 continue
             items.extend(item for item in output if item.get("type") == "reasoning")

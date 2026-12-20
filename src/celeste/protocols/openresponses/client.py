@@ -10,6 +10,21 @@ from celeste.io import FinishReason
 from . import config
 
 
+def needs_native_replay(output: list[dict[str, Any]]) -> bool:
+    """Identify a complete Responses turn among saved provider signatures."""
+    for item in output:
+        kind = item.get("type") or ""
+        if kind == "message":
+            return True
+        if kind == "function_call" and "call_id" in item:
+            return True
+        if kind.endswith("_call") and "status" in item:
+            return True
+        if kind == "compaction" and "encrypted_content" in item:
+            return True
+    return False
+
+
 class OpenResponsesClient(APIMixin):
     """OpenResponses protocol client.
 
@@ -152,4 +167,4 @@ class OpenResponsesClient(APIMixin):
         return metadata
 
 
-__all__ = ["OpenResponsesClient"]
+__all__ = ["OpenResponsesClient", "needs_native_replay"]
