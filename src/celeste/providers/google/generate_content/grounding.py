@@ -18,8 +18,19 @@ def merge_grounding_metadata(metadata: list[dict[str, Any]]) -> dict[str, Any]:
         "groundingSupports": [],
     }
     for meta in metadata:
-        for key in ("webSearchQueries", "groundingChunks", "groundingSupports"):
-            combined[key].extend(meta.get(key, []))
+        combined["webSearchQueries"].extend(meta.get("webSearchQueries", []))
+        chunks = meta.get("groundingChunks", [])
+        offset = len(combined["groundingChunks"])
+        combined["groundingChunks"].extend(chunks)
+        for support in meta.get("groundingSupports", []):
+            if chunks and offset and "groundingChunkIndices" in support:
+                indices = [
+                    offset + i
+                    for i in support["groundingChunkIndices"]
+                    if isinstance(i, int) and 0 <= i < len(chunks)
+                ]
+                support = {**support, "groundingChunkIndices": indices}
+            combined["groundingSupports"].append(support)
         if meta.get("searchEntryPoint"):
             combined["searchEntryPoint"] = meta["searchEntryPoint"]
     return combined

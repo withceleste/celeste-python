@@ -113,6 +113,7 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
 
         system_parts: list[dict[str, Any]] = []
         contents: list[dict[str, Any]] = []
+        tool_responses: list[dict[str, Any]] = []
 
         for msg in request_messages(
             prompt=inputs.prompt,
@@ -125,32 +126,20 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
             if msg.role in {Role.SYSTEM, Role.DEVELOPER}:
                 system_parts.extend(content_to_parts(msg.content))
             elif isinstance(msg, ToolResult):
-                contents.append(
-                    {
-                        "role": "user",
-                        "parts": [
-                            {
-                                "functionResponse": {
-                                    # id is optional; echo only one Google sent.
-                                    **(
-                                        {"id": msg.tool_call_id}
-                                        if msg.tool_call_id
-                                        else {}
-                                    ),
-                                    "name": msg.name,
-                                    # A dict result is the response, keeping keys like
-                                    # safety_acknowledgement top-level.
-                                    "response": response
-                                    if isinstance(
-                                        response := tool_result_object(msg), dict
-                                    )
-                                    else {"result": response},
-                                }
-                            }
-                        ],
-                    }
-                )
+                response = tool_result_object(msg)
+                function_response: dict[str, Any] = {
+                    "name": msg.name,
+                    "response": response
+                    if isinstance(response, dict)
+                    else {"result": response},
+                }
+                if msg.tool_call_id:
+                    function_response["id"] = msg.tool_call_id
+                if not tool_responses:
+                    contents.append({"role": "user", "parts": tool_responses})
+                tool_responses.append({"functionResponse": function_response})
             else:
+                tool_responses = []
                 role = "model" if msg.role == Role.ASSISTANT else msg.role
                 sig_blocks = msg.signature
                 if (
