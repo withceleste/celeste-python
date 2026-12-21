@@ -7,7 +7,9 @@ import httpx
 import pytest
 
 import celeste.http as http_module
-from celeste.artifacts import Artifact
+from celeste import create_client
+from celeste.artifacts import Artifact, ImageArtifact
+from celeste.auth import NoAuth
 from celeste.core import Modality, Provider
 from celeste.http import (
     DEFAULT_TIMEOUT,
@@ -17,6 +19,7 @@ from celeste.http import (
     close_all_http_clients,
     get_http_client,
 )
+from celeste.providers.xai.videos import config
 from tests.unit_tests.conftest import async_iter
 
 from ._http_helpers import _mock_http
@@ -405,3 +408,62 @@ async def test_stream_error_body_remains_readable(
         async for _ in getattr(HTTPClient(), operation)("https://example.com", {}, {}):
             pass
     assert error.value.response.json()["error"]["message"] == "forbidden"
+
+
+async def test_xai_image_references_select_edits() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/images/edits"
+        return httpx.Response(200, json={"data": [{"url": "https://example.org/out"}]})
+
+    client = create_client(Modality.IMAGES, model="grok-imagine-image", auth=NoAuth())
+    async with _mock_http(handle):
+        await client.generate(
+            "combine", reference_images=[ImageArtifact(url="https://example.org/in")]
+        )
+
+
+@pytest.mark.parametrize(
+    "responses",
+    [
+        [httpx.Response(200, json={"url": "https://example.org/video.mp4"})],
+        [httpx.Response(200, json={"video": {"url": "https://example.org/video.mp4"}})],
+        [
+            httpx.Response(200, json={"request_id": "job"}),
+            httpx.Response(202),
+            httpx.Response(202, json={"status": "pending"}),
+            httpx.Response(200, json={"status": "pending"}),
+            httpx.Response(
+                200,
+                json={
+                    "status": "done",
+                    "video": {"url": "https://example.org/video.mp4"},
+                },
+            ),
+        ],
+    ],
+)
+async def test_xai_waits_for_a_video_result(
+    monkeypatch: pytest.MonkeyPatch, responses: list[httpx.Response]
+) -> None:
+    monkeypatch.setattr(config, "POLL_INTERVAL", 0)
+    pending = iter(responses)
+    client = create_client(Modality.VIDEOS, model="grok-imagine-video", auth=NoAuth())
+    async with _mock_http(lambda _: next(pending)):
+        result = await client.generate("sunset")
+    assert result.content.url == "https://example.org/video.mp4"
+
+
+async def test_xai_surfaces_failed_video_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(config, "POLL_INTERVAL", 0)
+    responses = iter(
+        [
+            {"request_id": "job"},
+            {"status": "failed", "error": {"message": "render failed"}},
+        ]
+    )
+    client = create_client(Modality.VIDEOS, model="grok-imagine-video", auth=NoAuth())
+    async with _mock_http(lambda _: httpx.Response(200, json=next(responses))):
+        with pytest.raises(RuntimeError, match="render failed"):
+            await client.generate("sunset")

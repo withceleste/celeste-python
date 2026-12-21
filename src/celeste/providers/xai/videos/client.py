@@ -67,9 +67,10 @@ class XAIVideosClient(APIMixin):
 
         request_id = video_obj.get("request_id")
         if not request_id:
-            # Response already has URL (e.g., cached result)
-            if "url" in video_obj:
+            if "video" in video_obj:
                 return video_obj
+            if "url" in video_obj:
+                return {"video": video_obj}
             msg = "No request_id in video generation response"
             raise ValueError(msg)
 
@@ -84,20 +85,18 @@ class XAIVideosClient(APIMixin):
             )
             self._handle_error_response(status_response)
 
-            # xAI uses HTTP status codes: 200 = ready, 202 = still processing
-            if status_response.status_code == 200:
-                return status_response.json()
-
-            # 202 Accepted means still processing, continue polling
-            if status_response.status_code == 202:
+            if status_response.status_code == 202 and not status_response.content:
                 continue
-
-            # Parse response for error handling
             video_obj = status_response.json()
             status = video_obj.get("status", "")
             if status == config.STATUS_FAILED:
-                error = video_obj.get("error", "Video generation failed")
+                error = video_obj.get("error") or "Video generation failed"
+                if isinstance(error, dict):
+                    error = error.get("message") or error
                 raise RuntimeError(error)
+            if status == config.STATUS_PENDING or status_response.status_code == 202:
+                continue
+            return video_obj
 
         msg = f"Video generation timeout after {config.MAX_POLLS * config.POLL_INTERVAL} seconds"
         raise TimeoutError(msg)
