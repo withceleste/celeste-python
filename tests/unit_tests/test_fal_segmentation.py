@@ -2,13 +2,16 @@
 
 from typing import Any
 
+import pytest
 from pydantic import SecretStr
 
 from celeste.artifacts import ImageArtifact
-from celeste.auth import AuthHeader
+from celeste.auth import AuthHeader, NoAuth
 from celeste.core import Modality, Operation, Provider
+from celeste.exceptions import ConstraintViolationError
 from celeste.modalities.segmentation.io import SegmentationInput
 from celeste.modalities.segmentation.providers.fal.client import FalSegmentationClient
+from celeste.modalities.segmentation.providers.fal.models import MODELS
 from celeste.models import Model
 from celeste.types import SegmentationMask
 
@@ -25,6 +28,36 @@ def _client() -> FalSegmentationClient:
             secret=SecretStr("test"), header="Authorization", prefix="Key "
         ),
     )
+
+
+@pytest.mark.parametrize(
+    ("parameter", "prompt"),
+    [
+        ("point_prompts", {"x": 2, "y": 3}),
+        ("point_prompts", {"x": 2, "y": 3, "label": 2}),
+        ("box_prompts", {"x": 2, "y": 3, "label": 1}),
+    ],
+)
+def test_visual_prompt_schema(parameter: str, prompt: dict[str, int]) -> None:
+    with pytest.raises(ConstraintViolationError):
+        MODELS[0].parameter_constraints[parameter]([prompt])
+
+
+@pytest.mark.parametrize("model", MODELS, ids=lambda model: model.id)
+def test_visual_prompt_catalog_and_mask_count(model: Model) -> None:
+    assert {"point_prompts", "box_prompts"} <= model.supported_parameters
+    client = FalSegmentationClient(model=model, auth=NoAuth())
+    image = ImageArtifact(url="https://example.com/truck.jpg")
+    inputs = SegmentationInput(image=image)
+    body = client._build_request(
+        inputs,
+        point_prompts=[{"x": 2, "y": 3, "label": 1, "object_id": 7}],
+        box_prompts=[{"x_min": 1, "y_min": 2, "x_max": 4, "y_max": 5}],
+    )
+    assert body["point_prompts"][0]["object_id"] == 7
+    assert body["box_prompts"][0]["x_max"] == 4
+    with pytest.raises(ConstraintViolationError):
+        model.parameter_constraints["max_masks"](1.5)
 
 
 def test_init_request_maps_image_url_and_prompt() -> None:
