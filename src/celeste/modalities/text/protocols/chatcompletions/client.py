@@ -6,6 +6,7 @@ from typing import Any
 from celeste.grounding import Grounding
 from celeste.messages import (
     content_to_text,
+    message_fields,
     message_parts,
     request_messages,
     require_part,
@@ -93,12 +94,7 @@ def _serialize_messages(
                 }
             )
         elif msg.role == Role.ASSISTANT and msg.tool_calls:
-            msg_dict = msg.model_dump(
-                exclude={"content", "tool_calls", "reasoning", "signature"},
-                exclude_none=True,
-                mode="json",
-                serialize_as_any=True,
-            )
+            msg_dict = message_fields(msg)
             msg_dict["content"] = _serialize_content(msg.content)
             msg_dict["tool_calls"] = [
                 {
@@ -113,12 +109,7 @@ def _serialize_messages(
             ]
             items.append(msg_dict)
         else:
-            msg_dict = msg.model_dump(
-                exclude={"content", "tool_calls", "reasoning", "signature"},
-                exclude_none=True,
-                mode="json",
-                serialize_as_any=True,
-            )
+            msg_dict = message_fields(msg)
             msg_dict["content"] = _serialize_content(msg.content)
             items.append(msg_dict)
     return items

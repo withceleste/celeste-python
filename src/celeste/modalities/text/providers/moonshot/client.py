@@ -37,6 +37,7 @@ class MoonshotTextClient(MoonshotChatMixin, ChatCompletionsTextClient):
                 isinstance(source, Message)
                 and source.role == Role.ASSISTANT
                 and source.reasoning is not None
+                and not source.signature
             ):
                 serialized["reasoning_content"] = source.reasoning
             elif isinstance(source, ToolResult) and source.name:

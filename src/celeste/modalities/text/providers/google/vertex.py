@@ -160,7 +160,7 @@ class GoogleVertexTextClient(GoogleGenerateContentMixin, GoogleTextClient):
                 ):
                     contents.append({"role": role, "parts": sig_blocks})
                     continue
-                msg_parts = list(sig_blocks) if sig_blocks else []
+                msg_parts = [part for part in sig_blocks or [] if part.get("thought")]
                 msg_parts.extend(content_to_parts(msg.content))
                 if msg.tool_calls:
                     for tc in msg.tool_calls:

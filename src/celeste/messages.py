@@ -31,6 +31,16 @@ def _as_list[T](value: T | list[T] | None) -> list[T]:
     return [value]
 
 
+def message_fields(message: Message) -> dict[str, object]:
+    """Serialize the role and extra fields shared by chat APIs."""
+    return message.model_dump(
+        exclude={"content", "tool_calls", "reasoning", "signature", "container"},
+        exclude_none=True,
+        mode="json",
+        serialize_as_any=True,
+    )
+
+
 def message_parts(content: MessageContent) -> list[MessagePart]:
     """Return message content as an ordered list of content parts."""
     if isinstance(content, str):
@@ -171,6 +181,7 @@ def require_part(provider: str, part: MessagePart, allowed: tuple[type, ...]) ->
 __all__ = [
     "content_to_text",
     "media_types",
+    "message_fields",
     "message_parts",
     "request_messages",
     "require_part",

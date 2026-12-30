@@ -15,7 +15,6 @@ _NATIVE_REPLAY_BLOCK_TYPES = {
     "thinking",
     "redacted_thinking",
     "server_tool_use",
-    "compaction",
 }
 
 
@@ -23,7 +22,12 @@ def needs_native_replay(blocks: list[dict[str, Any]]) -> bool:
     # Programmatic tool_use (non-direct caller) must replay its caller verbatim.
     return any(
         (block_type := block.get("type")) in _NATIVE_REPLAY_BLOCK_TYPES
-        or (isinstance(block_type, str) and block_type.endswith("_tool_result"))
+        or (block_type == "compaction" and "content" in block)
+        or (
+            isinstance(block_type, str)
+            and block_type.endswith("_tool_result")
+            and "tool_use_id" in block
+        )
         or (
             block_type == "tool_use"
             and isinstance(caller := block.get("caller"), dict)

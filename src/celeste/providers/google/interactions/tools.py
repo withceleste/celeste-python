@@ -18,10 +18,13 @@ from celeste.tools import (
 def is_native_replay_step(step: dict[str, Any]) -> bool:
     """Return whether a stateless turn must resend this step verbatim."""
     step_type = step.get("type") or ""
-    return step_type == "thought" or (
-        step_type.endswith(("_call", "_result"))
-        and step_type not in {"function_call", "function_result"}
-    )
+    if step_type in {"function_call", "function_result"}:
+        return False
+    if step_type.endswith("_call"):
+        return "id" in step and "status" not in step
+    if step_type.endswith("_result"):
+        return "call_id" in step
+    return step_type == "thought"
 
 
 def tool_calls_from_steps(steps: list[dict[str, Any]]) -> list[ToolCall]:
