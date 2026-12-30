@@ -55,6 +55,26 @@ MODELS: list[Model] = [
         },
     ),
     Model(
+        id="claude-sonnet-5-6",
+        provider=Provider.ANTHROPIC,
+        display_name="Claude Sonnet 5.6",
+        operations={Modality.TEXT: {Operation.GENERATE, Operation.ANALYZE}},
+        streaming=True,
+        parameter_constraints={
+            Parameter.MAX_TOKENS: Range(min=0, max=128000),
+            TextParameter.THINKING_LEVEL: Choice(
+                options=["low", "medium", "high", "xhigh", "max"]
+            ),
+            TextParameter.OUTPUT_SCHEMA: Schema(),
+            TextParameter.TOOLS: ToolSupport(tools=[WebSearch]),
+            TextParameter.TOOL_CHOICE: Choice(
+                options=[ToolChoice.AUTO, ToolChoice.NONE]
+            ),
+            TextParameter.IMAGE: ImagesConstraint(),
+            TextParameter.DOCUMENT: DocumentsConstraint(),
+        },
+    ),
+    Model(
         id="claude-sonnet-5-5",
         provider=Provider.ANTHROPIC,
         display_name="Claude Sonnet 5.5",
@@ -331,6 +351,7 @@ DYNAMIC_FILTERING_MODELS = frozenset(
     {
         "claude-fable-5-2",
         "claude-haiku-5-5",
+        "claude-sonnet-5-6",
         "claude-sonnet-5-5",
         "claude-opus-5-5",
         "claude-fable-5-1",
