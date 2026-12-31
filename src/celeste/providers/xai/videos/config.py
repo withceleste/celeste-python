@@ -17,4 +17,5 @@ MAX_POLLS = 60
 POLL_INTERVAL = 5  # seconds
 
 # Status Constants
+STATUS_PENDING = "pending"
 STATUS_FAILED = "failed"

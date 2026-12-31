@@ -48,7 +48,9 @@ class XAIImagesClient(APIMixin):
         **parameters: Any,
     ) -> dict[str, Any]:
         """Make HTTP request to xAI Images API."""
-        if endpoint is None:
+        if "images" in request_body:
+            endpoint = config.XAIImagesEndpoint.CREATE_EDIT
+        elif endpoint is None:
             endpoint = config.XAIImagesEndpoint.CREATE_IMAGE
 
         headers = await self._json_headers(extra_headers)
